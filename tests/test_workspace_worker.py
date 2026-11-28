@@ -271,3 +271,54 @@ def test_worker_completes_demo_memo_without_building_a_provider(tmp_path):
     )
     assert workspace_worker.run(job["id"], jobs_path=path) == "completed"
     assert workspace_jobs.get_job(job["id"], path=path)["result"]["posts"]
+
+
+def test_worker_dispatches_extension_jobs(monkeypatch, tmp_path):
+    import sys
+
+    path = tmp_path / "workspace_jobs.json"
+    grok = object()
+    request = {"text": "원문"}
+    calls = []
+
+    def run_job(provider, payload, *, language):
+        calls.append((provider, payload, language))
+        return {"text": payload["text"]}
+
+    def demo_result(payload):
+        calls.append(("demo", payload))
+        return {"text": payload["text"]}
+
+    monkeypatch.setitem(sys.modules, "daily_scene", SimpleNamespace(
+        run_job=run_job, demo_result=demo_result,
+    ))
+    monkeypatch.setattr(workspace_worker, "build_provider", lambda engine: (grok, Ready()))
+    for engine in ("Codex CLI", "Demo"):
+        job = workspace_jobs.create_job("scene", request, engine=engine, language="ja", path=path)
+        assert workspace_worker.run(job["id"], jobs_path=path) == "completed"
+        assert workspace_jobs.get_job(job["id"], path=path)["result"] == {"text": "원문"}
+
+    assert calls == [(grok, request, "ja"), ("demo", request)]
+
+
+def test_worker_records_extension_errors(monkeypatch, tmp_path):
+    import sys
+
+    path = tmp_path / "workspace_jobs.json"
+    monkeypatch.setattr(workspace_worker, "build_provider", lambda engine: (object(), Ready()))
+
+    def error_result(*args, **kwargs):
+        return {"error": "다듬기 실패"}
+
+    monkeypatch.setitem(sys.modules, "daily_scene", SimpleNamespace(
+        run_job=error_result, demo_result=error_result,
+    ))
+    for engine in ("Codex CLI", "Demo"):
+        job = workspace_jobs.create_job("scene", {"text": "원문"}, engine=engine, language="ko", path=path)
+        assert workspace_worker.run(job["id"], jobs_path=path) == "failed"
+        assert workspace_jobs.get_job(job["id"], path=path)["error"] == "다듬기 실패"
+
+    monkeypatch.setitem(sys.modules, "daily_scene", None)
+    job = workspace_jobs.create_job("scene", {"text": "원문"}, engine="Demo", language="ko", path=path)
+    assert workspace_worker.run(job["id"], jobs_path=path) == "failed"
+    assert "daily_scene" in workspace_jobs.get_job(job["id"], path=path)["error"]
