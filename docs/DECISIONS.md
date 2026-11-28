@@ -103,6 +103,7 @@
 - 일자: 2026-11-28 · 승인: **APPROVED** · 출처: `APPROVAL` [Owner 지시 원문](decisions/2026-11-28-owner-assist-direction.md)
 - 근거: 노출의 8할 이상이 답글에서 나왔고, 10월에는 답글 135개와 원글 1개를 썼다. 야간 AI 팁 초안은 11건 중 10건이 반려됐고, 프롬프트를 보강한 뒤에도 절반 가까이가 경험을 지어냈다. AI의 역할을 주인이 직접 쓴 글을 다듬는 데로 좁히고 코드로 검증한다. [설계 0절](tasks/2026-11-28-owner-assist-design.md#0-왜-바꾸나)
 - 결정: 야간 팁은 기본으로 끈다(`settings.tip_drafts_enabled`). `fabrication_guard.py`가 위반을 감지하면 주인 원문으로 폴백한다. 반응 좋은 답글은 `reply_promote`로 원글 초안으로 바꾸고, 짧은 기록은 `daily_scene`에서 하루 한 장면으로 다듬는다. 모든 저장은 초안으로 시작하며 사진이 있는 글은 수동으로 발행한다.
+- 승인 범위: 방향과 세 기능은 Owner 원문으로 APPROVED. 아래 Q1~Q7 답은 지휘 세션이 정한 기본값을 Owner가 그대로 확정했다(**APPROVED**, 2026-11-28 22:4x KST, 출처 `APPROVAL` Home Chat 전달 원문: "추천기는 기본값대로 확정하고 다시 띄워").
 - Q1 팁을 다시 켜려면 `content_queue/queue.json`의 `settings.tip_drafts_enabled`를 직접 편집해 JSON 불리언 `true`로 지정한다.
 - Q2 ‘내 글’을 첫 탭이자 기본 착지 탭으로 둔다. 이전에 저장한 유효한 탭은 복원한다.
 - Q3 야간 배치에서 답글이 가드에 걸리면 답글 원문을 초안으로 저장한다.
