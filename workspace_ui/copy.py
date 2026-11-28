@@ -424,9 +424,9 @@ _W = {
         "ja": "写真は5 MBまでです。",
     },
     "scene_photo_bad_type": {
-        "ko": "jpg, png, gif, webp만 받는다.",
-        "en": "Choose a JPG, PNG, GIF, or WebP image.",
-        "ja": "JPG、PNG、GIF、WebPの写真を選んでください。",
+        "ko": "JPG(.jpg, .jpeg), PNG, GIF, WebP 사진을 선택해 주세요.",
+        "en": "Choose a JPG (.jpg, .jpeg), PNG, GIF, or WebP image.",
+        "ja": "JPG（.jpg、.jpeg）、PNG、GIF、WebPの写真を選んでください。",
     },
     "scene_photo_save_error": {
         "ko": "사진을 저장하지 못했어요. 다시 시도해 주세요.",

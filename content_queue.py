@@ -6,7 +6,7 @@
 {
   "materials": [{"id", "text", "created_at", "used",
                  # 선택 필드 — 답글 씨앗(scripts/generate_drafts.py)만 쓴다
-                 "origin", "reply_id", "parent_text", "skipped"}],
+                 "origin", "reply_id", "parent_text", "skipped", "promoted_by"}],
   "drafts": [{"id", "text", "pillar", "status", "slot",
                "image_prompt", "material_id", "created_at",
                # 아래는 전부 선택 필드 — 과거 기록엔 없을 수 있으니
@@ -14,6 +14,7 @@
                # setdefault 하지 않는다)
                "origin", "source_job_id", "source_kind", "updated_at",
                "manual_published", "published_at",
+               "media_paths", "owner_original", "assist_choice", "error_reason",
                # publish_worker.py 가 API 발행 시에만 쓰는 필드
                "tweet_id"}],
   "settings": {"tip_keywords"},              # 사용자가 손으로 고치는 값
@@ -52,9 +53,19 @@ mark_manual_published 로 수동 발행 표시를 하면 슬롯은 다시 None �
     일 때는 진짜 작업이 없으므로 source_job_id 가 "publish-reuse:{원본 초안
     id}" 형태의 합성 값이다 — job 레코드를 가리키지 않고, 이 초안이 어떤
     과거 초안에서 복제됐는지만 남긴다.
+    source_kind="reply_promote"는 답글→원글, "scene"은 하루 한 장면 작업이다.
+  - media_paths: 첨부 사진의 저장소 기준 상대경로 목록. 사진은 수동 발행한다.
+  - owner_original: 다듬기 전 주인 원문
+  - assist_choice: 주인이 저장한 버전. "original"은 원문, "fallback"은
+    가드가 돌려준 원문, "ai"는 원글 후보, "polished"는 다듬은 장면이다.
   - updated_at: 워크스페이스 자동저장이 마지막으로 고친 시각
   - manual_published: True 면 API 없이 사람이 직접 올리고 표시만 한 것
   - published_at: 발행 완료 시각 (API 발행·수동 발행 공통)
+
+그 밖의 선택 필드:
+  - promoted_by: 주인이 직접 고른 답글 소재에 "owner"를 기록한다.
+  - error_reason: 발행 워커가 남긴 오류 사유. "media_manual"은 사진을
+    직접 첨부해 발행해야 하는 초안에 붙는다.
 
 settings/reminders 는 선택적이다. reminders 는 scripts/generate_drafts.py 가
 승인 대기 리마인드를 중복 발송하지 않으려고 기록하는 값이라 사람이 만질
