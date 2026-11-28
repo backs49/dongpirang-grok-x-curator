@@ -50,7 +50,7 @@ STORAGE_DEFAULTS = {
 # 영역 렌더러
 # ─────────────────────────────────────────────────────────────
 
-AREA_RENDERERS: dict[str, Callable[[], None]] = {
+AREA_RENDERERS: dict[str, Callable[[], Callable[[], None] | None]] = {
     "assist": render_assist,
     "create": render_create,
     "polish": render_polish,
@@ -77,12 +77,20 @@ def build_workspace() -> None:
             for area in AREAS:
                 ui.tab(area, label=copy(f"nav_{area}"), icon=AREA_ICONS[area]).mark(f"nav-{area}")
 
+    refresh_publish = None
     with ui.tab_panels(areas, value=settings["last_area"]).classes("workspace-main"):
         for area in AREAS:
             with ui.tab_panel(area).classes("workspace-panel"):
-                AREA_RENDERERS[area]()
+                refresh = AREA_RENDERERS[area]()
+                if area == "publish":
+                    refresh_publish = refresh
 
-    areas.on_value_change(lambda event: _remember_area(event.value))
+    def on_area_change(event) -> None:
+        _remember_area(event.value)
+        if event.value == "publish" and refresh_publish is not None:
+            refresh_publish()
+
+    areas.on_value_change(on_area_change)
 
 
 def init_user_settings() -> dict:

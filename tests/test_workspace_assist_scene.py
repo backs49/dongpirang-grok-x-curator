@@ -5,6 +5,7 @@ from nicegui.testing import user_simulation
 import daily_scene
 from content_queue import load_queue
 from workspace_ui import assist_scene, publish
+from workspace_ui.app import build_workspace
 from workspace_ui.copy import copy
 
 
@@ -51,6 +52,41 @@ async def test_scene_submit_compare_and_save(monkeypatch, tmp_path, fallback):
     assert draft["text"] == polished
     assert draft["status"] == "draft"
     assert draft["assist_choice"] == ("fallback" if fallback else "polished")
+
+
+async def test_scene_draft_appears_when_returning_to_publish(monkeypatch, tmp_path):
+    queue = tmp_path / "queue.json"
+    monkeypatch.setattr(assist_scene, "QUEUE_PATH", queue)
+    monkeypatch.setattr(publish, "QUEUE_PATH", queue)
+    original = "퇴근길에 노을을 봤다"
+    job = {
+        "id": "scene-job",
+        "status": "completed",
+        "result": {
+            "original": original, "polished": original, "changed": False,
+            "fallback": True, "guard": {"new_numbers": ["2"]},
+        },
+    }
+    monkeypatch.setattr(daily_scene.workspace_job_runner, "submit_job", lambda *args, **kwargs: job)
+    monkeypatch.setattr(assist_scene.job_view, "load_job", lambda job_id: job if job_id == job["id"] else None)
+
+    async with user_simulation(build_workspace) as user:
+        await user.open("/")
+        user.find(marker="nav-publish").click()
+        await user.should_see(marker="publish-empty")
+
+        user.find(marker="nav-assist").click()
+        user.find(marker="scene-input").type(original)
+        user.find(marker="scene-submit").click()
+        await user.should_see(marker="scene-pick-fallback")
+        user.find(marker="scene-pick-fallback").click()
+        await user.should_see(copy("scene_saved", "ko"))
+        [draft] = load_queue(queue)["drafts"]
+        assert draft["status"] == "draft"
+
+        user.find(marker="nav-publish").click()
+        await user.should_see(marker=f"publish-card-{draft['id']}")
+        await user.should_not_see(marker="publish-empty")
 
 
 @pytest.mark.parametrize("status", ["draft", "error"])
