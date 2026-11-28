@@ -295,6 +295,103 @@ _W = {
         "ja": "保存ロックの待ち時間を超えた。少し後に再試行する。",
     },
 
+    # ─── 내 글: 하루 한 장면 ───
+    "scene_title": {
+        "ko": "하루 한 장면",
+        "en": "A moment from today",
+        "ja": "今日のひとコマ",
+    },
+    "scene_hint": {
+        "ko": "오늘 있었던 일 한두 줄. 사진은 있으면 붙인다.",
+        "en": "Write a line or two about today. Add a photo if you like.",
+        "ja": "今日の出来事を一、二行。写真も添えられます。",
+    },
+    "scene_placeholder": {
+        "ko": "예: 퇴근길에 본 노을이 배포 로그보다 길었다",
+        "en": "Example: The sunset on my way home outlasted the deploy logs",
+        "ja": "例：帰り道の夕焼けはデプロイログより長かった",
+    },
+    "scene_required": {
+        "ko": "한 줄이라도 먼저 적는다.",
+        "en": "Write at least one line first.",
+        "ja": "まず一行書いてください。",
+    },
+    "scene_too_long": {
+        "ko": "280자까지만 받는다.",
+        "en": "Keep it to 280 characters.",
+        "ja": "280文字まで入力できます。",
+    },
+    "scene_photo_label": {
+        "ko": "사진 붙이기(선택)",
+        "en": "Attach a photo (optional)",
+        "ja": "写真を添付（任意）",
+    },
+    "scene_photo_too_big": {
+        "ko": "사진은 5MB까지다.",
+        "en": "Photos can be up to 5 MB.",
+        "ja": "写真は5 MBまでです。",
+    },
+    "scene_photo_bad_type": {
+        "ko": "jpg, png, gif, webp만 받는다.",
+        "en": "Choose a JPG, PNG, GIF, or WebP image.",
+        "ja": "JPG、PNG、GIF、WebPの写真を選んでください。",
+    },
+    "scene_photo_save_error": {
+        "ko": "사진을 저장하지 못했어요. 다시 시도해 주세요.",
+        "en": "Couldn't save the photo. Try again.",
+        "ja": "写真を保存できませんでした。もう一度お試しください。",
+    },
+    "scene_remove_photo": {
+        "ko": "첨부 사진 빼기",
+        "en": "Remove attached photo",
+        "ja": "添付した写真を外す",
+    },
+    "scene_submit": {
+        "ko": "다듬어 보기",
+        "en": "Polish my text",
+        "ja": "文章を整える",
+    },
+    "scene_original_label": {
+        "ko": "내가 쓴 그대로",
+        "en": "My original",
+        "ja": "自分で書いた文",
+    },
+    "scene_polished_label": {
+        "ko": "다듬은 글",
+        "en": "Polished text",
+        "ja": "整えた文",
+    },
+    "scene_same_notice": {
+        "ko": "고칠 데가 없어서 그대로 두었다.",
+        "en": "Your text was ready as written.",
+        "ja": "直すところがなかったので、そのままにしました。",
+    },
+    "scene_fallback_notice": {
+        "ko": "AI가 없던 내용({detail})을 넣어서 원문 그대로 두었다.",
+        "en": "AI added details ({detail}), so we kept your original.",
+        "ja": "AIが元の文にない内容（{detail}）を足したため、原文を残しました。",
+    },
+    "scene_guard_detail": {
+        "ko": "검사를 통과하지 못한 수정",
+        "en": "edits that failed validation",
+        "ja": "確認を通過しなかった修正",
+    },
+    "scene_pick": {
+        "ko": "이걸로 초안",
+        "en": "Save this draft",
+        "ja": "これを下書きにする",
+    },
+    "scene_saved": {
+        "ko": "초안으로 넣었다. 발행은 승인해야 나간다.",
+        "en": "Saved as a draft. Review it before publishing.",
+        "ja": "下書きに保存しました。公開前にご確認ください。",
+    },
+    "scene_media_manual": {
+        "ko": "사진이 있는 글은 자동 발행하지 않는다. X 작성 화면에서 사진을 붙여 올리고 '게시했음'을 누른다.",
+        "en": "Add the photo in the X composer, publish the post, then select ‘Mark as posted’. Photo posts are published manually.",
+        "ja": "Xの投稿画面で写真を添えて投稿し、「投稿済みにする」を押してください。写真付きの投稿は手動で公開します。",
+    },
+
     # ─── 발행: 필터 ───
     "publish_filter_draft": {
         "ko": "초안",
