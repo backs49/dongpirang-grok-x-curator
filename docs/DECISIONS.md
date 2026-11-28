@@ -22,6 +22,7 @@
 | D-010 | 2026-11-22 | 연속성 프로토콜 도입(claude-mem 대체) | APPROVED |
 | D-011 | 2026-11-22 | 답글 씨앗 창 2일 → 3일 | APPROVED |
 | D-012 | 2026-11-22 | agy CLI 엔진: 도구 완전 차단 불가를 수용, plan+sandbox+빈 폴더로 제한 | APPROVED |
+| D-013 | 2026-11-28 | 주인 글 거들기로 전환 — 야간 팁 기본 끔, 날조 가드, 답글→원글, 하루 한 장면 | APPROVED |
 
 운영 지식(결정은 아니지만 재발 시 먼저 볼 것): venv는 저장소 안 `venv/` 고정(AGENTS.md), grok CLI 영상 400은 계정 `/privacy` opt-out이 원인(2026-08-11 opt-in 복구, `CHAT`).
 
@@ -97,3 +98,15 @@
 - 선택지: CliProvider 방식 / `agy acp` 프로토콜 / 도입 보류 → CliProvider 방식. acp는 사이드바 선택지 하나에 과하다.
 - 범위: 사이드바 선택 엔진만. 야간 배치 사용은 평가 점수가 확실히 높을 때 별도 승인.
 - 근거 실측: [tasks/2026-11-22-agy-cli-provider.md](tasks/archive/2026-11-22-agy-cli-provider.md)
+
+## D-013 주인 글 거들기로 전환
+- 일자: 2026-11-28 · 승인: **APPROVED** · 출처: `APPROVAL` [Owner 지시 원문](decisions/2026-11-28-owner-assist-direction.md)
+- 근거: 노출의 8할 이상이 답글에서 나왔고, 10월에는 답글 135개와 원글 1개를 썼다. 야간 AI 팁 초안은 11건 중 10건이 반려됐고, 프롬프트를 보강한 뒤에도 절반 가까이가 경험을 지어냈다. AI의 역할을 주인이 직접 쓴 글을 다듬는 데로 좁히고 코드로 검증한다. [설계 0절](tasks/2026-11-28-owner-assist-design.md#0-왜-바꾸나)
+- 결정: 야간 팁은 기본으로 끈다(`settings.tip_drafts_enabled`). `fabrication_guard.py`가 위반을 감지하면 주인 원문으로 폴백한다. 반응 좋은 답글은 `reply_promote`로 원글 초안으로 바꾸고, 짧은 기록은 `daily_scene`에서 하루 한 장면으로 다듬는다. 모든 저장은 초안으로 시작하며 사진이 있는 글은 수동으로 발행한다.
+- Q1 팁을 다시 켜려면 `content_queue/queue.json`의 `settings.tip_drafts_enabled`를 직접 편집해 JSON 불리언 `true`로 지정한다.
+- Q2 ‘내 글’을 첫 탭이자 기본 착지 탭으로 둔다. 이전에 저장한 유효한 탭은 복원한다.
+- Q3 야간 배치에서 답글이 가드에 걸리면 답글 원문을 초안으로 저장한다.
+- Q4 답글 후보의 북마크 가중치는 1.0, 조회 범위는 최근 14일이다.
+- Q5 하루 한 장면의 pillar는 `retrospective`다.
+- Q6 X 미디어 API 업로드는 이번 작업 범위 밖이다.
+- Q7 답글→원글에서 부모 글의 숫자는 인용할 수 없다(`numbers_from_context=False`).

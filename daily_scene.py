@@ -59,6 +59,8 @@ def save_photo(data: bytes, filename: str, *, media_dir: Path = MEDIA_DIR) -> st
     if len(data) > MAX_PHOTO_BYTES:
         raise ValueError("photo_too_big")
     extension = Path(filename).suffix.lower().removeprefix(".")
+    if extension == "jpeg":
+        extension = "jpg"
     signature = PHOTO_TYPES.get(extension)
     if signature is None or not data.startswith(signature):
         raise ValueError("photo_bad_type")

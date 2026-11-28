@@ -16,8 +16,16 @@ def test_photo_saved_to_unique_relative_path(tmp_path):
     assert first.read_bytes() == image
 
 
+@pytest.mark.parametrize("name", ["image.jpeg", "image.JPG"])
+def test_jpeg_photos_saved_as_jpg(name, tmp_path):
+    image = b"\xff\xd8\xffimage"
+    saved = Path(scene.save_photo(image, name, media_dir=tmp_path))
+    assert saved.suffix == ".jpg"
+    assert saved.read_bytes() == image
+
+
 @pytest.mark.parametrize(("data", "name", "error"), [
-    (b"\xff\xd8\xff", "photo.jpeg", "photo_bad_type"),
+    (b"\x89PNG", "photo.jpeg", "photo_bad_type"),
     (b"\xff\xd8\xff", "photo.png", "photo_bad_type"),
     (b"RIFFxxxxWAVE", "photo.webp", "photo_bad_type"),
     (b"x" * (scene.MAX_PHOTO_BYTES + 1), "photo.png", "photo_too_big"),
