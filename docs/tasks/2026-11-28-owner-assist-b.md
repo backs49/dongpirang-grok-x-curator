@@ -10,3 +10,5 @@
 - 실패한 `tests/test_reply_seeds.py::test_draft_from_reply_prompt_and_result`는 기존 세 키로 이루어진 dict와 정확히 일치하는지 비교한다. 설계 3절은 성공 응답에 `fallback`과 `guard`를 필수로 추가한다. 기존 세 필드의 값과 skip·error 동작은 보존했고, 기존 시험 파일도 지시대로 보존했다. 전체 통과에는 해당 단정을 기존 세 필드의 값과 새 메타데이터까지 검증하도록 수정할 승인이 필요하다.
 
 ai-fleet 커밋용 제목은 **반응 좋은 답글을 원글 초안으로**다.
+
+- 후속 검증은 DONE / PASS / PENDING이다. 성공 응답 시험에서 기존 세 필드 값과 `fallback is False`, `guard`의 dict 타입 및 `ok is True`를 확인하도록 수정했다. `../../venv/bin/python -m pytest -q`에서 737개가 통과했다.
