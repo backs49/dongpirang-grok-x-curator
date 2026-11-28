@@ -844,3 +844,42 @@ class GrokClient:
             AB_COMPARE_SYSTEM_PROMPT + _style_guide() + voice_card.build_voice_block() + get_lang_instruction(),
             user_content,
         )
+
+
+    def polish_owner_text(self, text: str, *, purpose: str = "scene", language: str = "ko") -> dict:
+        """주인이 직접 쓴 짧은 글을 맞춤법·띄어쓰기·리듬만 손본다(OWNER_POLISH_SYSTEM_PROMPT).
+
+        보이스 카드를 붙이지 않는다 — 원문이 곧 주인 말투이고, 예시 글을 붙이면
+        예시의 일화를 흉내 낸다(2026-11-22 tip-fabrication). 출력은 날조 가드를
+        통과해야 하고, 못 하면 원문을 그대로 돌려준다.
+
+        purpose 는 fabrication_guard.PROFILES 의 키("scene", "reply_promote")다.
+        반환: {"original", "polished", "changed": bool, "fallback": bool, "guard": dict}
+              / 원문이 비면 {"error": "text_required"} / 모델 실패면 모델의 {"error"} 그대로.
+        """
+        import fabrication_guard
+        from xalgo_prompts import OWNER_POLISH_SYSTEM_PROMPT
+
+        original = (text or "").strip()
+        if not original:
+            return {"error": "text_required"}
+        lang = _resolve_lang(language)
+        result = self._write_json(
+            OWNER_POLISH_SYSTEM_PROMPT + get_lang_instruction(lang),
+            f"원문:\n{original}",
+        )
+        if not isinstance(result, dict):
+            return {"error": "응답 형식 오류: 유효한 글이 없습니다"}
+        if "error" in result:
+            return result
+        candidate = str(result.get("text") or "").strip()
+        chosen, guard = fabrication_guard.guard_or_fallback(
+            candidate, original, profile=purpose
+        )
+        return {
+            "original": original,
+            "polished": chosen,
+            "changed": chosen != original,
+            "fallback": not guard.ok,
+            "guard": guard.as_dict(),
+        }

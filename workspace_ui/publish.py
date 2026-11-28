@@ -114,11 +114,13 @@ def schedule_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | N
     발행은 scripts/publish_worker.py 배치의 몫이고, 여기서는 승인만 한다
     (기존 approve_draft 를 그대로 부른다).
 
-    draft_id 가 없거나 큐에서 사라졌으면 아무것도 바꾸지 않고 None."""
+    초안이 없거나 사진이 붙어 있으면 아무것도 바꾸지 않고 None."""
     path = QUEUE_PATH if queue_path is None else queue_path
     with content_queue.queue_transaction(path) as data:
-        draft = content_queue.approve_draft(data, draft_id)
-        return copy_module.deepcopy(draft) if draft is not None else None
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("media_paths"):
+            return None
+        return copy_module.deepcopy(content_queue.approve_draft(data, draft_id))
 
 
 def reuse_history_item(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
@@ -286,7 +288,19 @@ def _render_card(
         # 정상적으로는 load_publish_items 가 이미 필터에 맞는 상태만
         # 돌려주지만, 예약 버튼은 반려 초안이 슬롯 큐로 돌아가면 안 되는
         # 안전 불변식과 직결되므로 여기서도 한 번 더 못 박는다.
-        if filter_name == "draft" and draft.get("status") == "draft":
+        if (
+            filter_name == "draft" and draft.get("status") == "draft" and draft.get("media_paths")
+        ) or (
+            filter_name == "failed" and draft.get("status") == "error"
+            and (draft.get("media_paths") or draft.get("error_reason") == "media_manual")
+        ):
+            ui.label(copy("scene_media_manual")).classes("workspace-hint")
+            ui.link(copy("editor_open_x"), editor.x_compose_url(draft.get("text", "")), new_tab=True) \
+                .classes("text-sm").mark(f"publish-manual-x-{draft_id}")
+            ui.button(
+                copy("editor_mark_published"), on_click=lambda: _mark_media_published(draft_id, reload),
+            ).props("outline dense").classes("w-full").mark(f"publish-manual-mark-{draft_id}")
+        elif filter_name == "draft" and draft.get("status") == "draft":
             ui.button(
                 copy("publish_schedule_cta"),
                 on_click=lambda: _schedule(draft_id, reload),
@@ -368,6 +382,26 @@ async def _schedule(draft_id: str, reload: Callable[[], Awaitable[None]]) -> Non
         return
     if result is not None:
         ui.notify(copy("publish_scheduled_notice"))
+    await reload()
+
+
+def _record_media_published(draft_id: str) -> bool:
+    with content_queue.queue_transaction(QUEUE_PATH) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") not in ("draft", "error"):
+            return False
+        if not draft.get("media_paths") and draft.get("error_reason") != "media_manual":
+            return False
+        return content_queue.mark_manual_published(data, draft_id) is not None
+
+
+async def _mark_media_published(draft_id: str, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        published = await run.io_bound(_record_media_published, draft_id)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    ui.notify(copy("editor_published" if published else "editor_publish_failed"))
     await reload()
 
 
