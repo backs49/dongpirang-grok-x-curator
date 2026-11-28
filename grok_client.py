@@ -803,7 +803,18 @@ class GrokClient:
         post = str(result.get("post") or "").strip()
         if not post:
             return {"error": "empty post"}
-        return {"post": post, "pillar": "curation", "image_prompt": ""}
+        import fabrication_guard
+
+        chosen, guard = fabrication_guard.guard_or_fallback(
+            post, text, context=[parent or ""], profile="reply_promote"
+        )
+        return {
+            "post": chosen,
+            "pillar": "curation",
+            "image_prompt": "",
+            "fallback": not guard.ok,
+            "guard": guard.as_dict(),
+        }
 
     def analyze_performance(self, summary: dict) -> dict:
         def _fmt_posts(posts: list, label: str) -> str:
