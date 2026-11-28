@@ -162,6 +162,83 @@ _W = {
         "ja": "この方向で書く",
     },
 
+    # ─── 내 글: 답글 → 원글 ───
+    "reply_promote_title": {
+        "ko": "반응 좋았던 내 답글",
+        "en": "My replies that drew engagement",
+        "ja": "反応がよかった自分の返信",
+    },
+    "reply_promote_hint": {
+        "ko": "내가 단 답글을 원글로 옮긴다. 내 문장은 그대로 두고 맥락 한 줄만 보탠다.",
+        "en": "Turn a reply into a standalone post. Keep your wording and add just one line of context.",
+        "ja": "自分の返信を単独の投稿にする。自分の言葉はそのままに、文脈を一行だけ足す。",
+    },
+    "reply_promote_empty": {
+        "ko": "최근 {days}일 안에 옮길 만한 답글이 없다.",
+        "en": "No eligible replies from the past {days} days.",
+        "ja": "直近{days}日間に投稿にできる返信はない。",
+    },
+    "reply_promote_archive_at": {
+        "ko": "기준: {at}",
+        "en": "As of {at}",
+        "ja": "{at}時点",
+    },
+    "reply_promote_metrics": {
+        "ko": "노출 {impressions} · 좋아요 {likes} · 답글 {replies}",
+        "en": "{impressions} views · {likes} likes · {replies} replies",
+        "ja": "表示 {impressions} · いいね {likes} · 返信 {replies}",
+    },
+    "reply_promote_make": {
+        "ko": "원글로 만들기",
+        "en": "Turn into a post",
+        "ja": "投稿にする",
+    },
+    "reply_promote_original_label": {
+        "ko": "내 답글 그대로",
+        "en": "My original reply",
+        "ja": "返信の原文",
+    },
+    "reply_promote_ai_label": {
+        "ko": "맥락을 보탠 글",
+        "en": "Post with context",
+        "ja": "文脈を足した投稿",
+    },
+    "reply_promote_fallback_notice": {
+        "ko": "AI가 답글에 없던 내용({detail})을 넣어서 답글 그대로 두었다.",
+        "en": "AI added material beyond your reply ({detail}), so your original reply was kept.",
+        "ja": "AIが返信にない内容（{detail}）を足したため、原文を残した。",
+    },
+    "reply_promote_fallback_length": {
+        "ko": "길이 초과",
+        "en": "too much added text",
+        "ja": "加筆が長すぎる",
+    },
+    "reply_promote_fallback_words": {
+        "ko": "새 표현이 너무 많음",
+        "en": "too many new words",
+        "ja": "新しい表現が多すぎる",
+    },
+    "reply_promote_skip_notice": {
+        "ko": "AI는 원글 없이 뜻이 안 통한다고 봤다: {reason}. 올릴지는 직접 정한다.",
+        "en": "AI flagged that the reply needs the parent post to make sense ({reason}). You can decide whether to post it.",
+        "ja": "AIは元の投稿がないと意味が伝わらないと判断した（{reason}）。投稿するかは自分で決める。",
+    },
+    "reply_promote_pick": {
+        "ko": "이걸로 초안",
+        "en": "Save this draft",
+        "ja": "この内容で下書き",
+    },
+    "reply_promote_saved": {
+        "ko": "초안으로 넣었다. 발행은 승인해야 나간다.",
+        "en": "Saved as a draft. Publishing requires approval.",
+        "ja": "下書きに保存した。公開には承認が必要。",
+    },
+    "reply_promote_already": {
+        "ko": "이 답글은 이미 초안이 있다.",
+        "en": "This reply already has a draft.",
+        "ja": "この返信の下書きはすでにある。",
+    },
+
     # ─── 다듬기: 원문 입력 ───
     "polish_input_label": {
         "ko": "다듬을 포스트",
