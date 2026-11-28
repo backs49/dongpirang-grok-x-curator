@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import importlib
 import sys
 from pathlib import Path
 
@@ -56,6 +57,16 @@ _DEMO_RESULTS = {
 }
 
 
+# 확장 모듈은 run_job(grok, request, *, language)과 demo_result(request)를
+# 제공한다. 두 함수 모두 실패를 {"error": ...}로 반환할 수 있다.
+EXTENSION_JOB_MODULES = {"reply_promote": "reply_promote", "scene": "daily_scene"}
+
+
+def _extension(kind: str):
+    name = EXTENSION_JOB_MODULES.get(kind)
+    return importlib.import_module(name) if name else None
+
+
 def run(job_id: str, *, jobs_path: Path = workspace_jobs.JOBS_PATH) -> str:
     """작업 하나를 선점해 실행하고, 어떤 종료 경로에서도 상태를 기록한다."""
     job = workspace_jobs.claim_job(job_id, path=jobs_path)
@@ -63,11 +74,15 @@ def run(job_id: str, *, jobs_path: Path = workspace_jobs.JOBS_PATH) -> str:
         return "not_claimed"
 
     try:
+        ext = _extension(job["kind"])
         if job["engine"] == "Demo":
             # Demo 는 실제 프로바이더가 없으므로 build_provider 호출 전에
             # 분기해 고정 결과로 완료한다. Demo 전용 프로바이더 클래스는
             # 만들지 않는다.
-            result = _DEMO_RESULTS[job["kind"]]()
+            result = ext.demo_result(job["request"]) if ext else _DEMO_RESULTS[job["kind"]]()
+            if "error" in result:
+                workspace_jobs.fail_job(job_id, result["error"], path=jobs_path)
+                return "failed"
             workspace_jobs.complete_job(job_id, result, path=jobs_path)
             return "completed"
 
@@ -80,7 +95,9 @@ def run(job_id: str, *, jobs_path: Path = workspace_jobs.JOBS_PATH) -> str:
             return "failed"
 
         request = job["request"]
-        if job["kind"] == "directions":
+        if ext is not None:
+            result = ext.run_job(grok, request, language=job["language"])
+        elif job["kind"] == "directions":
             result = grok.generate_directions(
                 request["keywords"], mode=request["mode"], language=job["language"]
             )

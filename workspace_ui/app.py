@@ -1,8 +1,6 @@
-"""모바일 워크스페이스 셸 — 헤더 한 줄, 본문 하나, 하단 탭 셋.
+"""모바일 워크스페이스 셸 — 헤더 한 줄, 본문 하나, 하단 탭 네 개.
 
-이 모듈은 껍데기만 책임진다. 만들기/다듬기/발행 세 영역의 실제 내용은
-workspace_ui.create / polish / publish 가 채워 넣고, 여기서는 그 세
-렌더러를 AREA_RENDERERS 에 그대로 꽂는다.
+영역의 실제 내용은 AREA_RENDERERS에 연결한 모듈이 채운다.
 
 사용자 스토리지에는 자격 증명을 절대 넣지 않는다. 언어/테마/엔진 선택과
 아직 보내지 않은 입력 텍스트처럼, 새어 나가도 무해한 값만 둔다.
@@ -16,6 +14,7 @@ from nicegui import app, ui
 
 from i18n import normalize_language
 from workspace_ui import theme
+from workspace_ui.assist import render_assist
 from workspace_ui.copy import LANGUAGE_OPTIONS, copy
 from workspace_ui.create import render_create
 from workspace_ui.polish import render_polish
@@ -23,9 +22,10 @@ from workspace_ui.publish import render_publish
 
 
 # 하단 내비 순서 = 글 한 편이 지나가는 순서.
-AREAS = ("create", "polish", "publish")
+AREAS = ("assist", "create", "polish", "publish")
 
 AREA_ICONS = {
+    "assist": "draw",
     "create": "edit_note",
     "polish": "auto_fix_high",
     "publish": "send",
@@ -51,6 +51,7 @@ STORAGE_DEFAULTS = {
 # ─────────────────────────────────────────────────────────────
 
 AREA_RENDERERS: dict[str, Callable[[], None]] = {
+    "assist": render_assist,
     "create": render_create,
     "polish": render_polish,
     "publish": render_publish,
@@ -72,6 +73,7 @@ def build_workspace() -> None:
         with ui.tabs(value=settings["last_area"]).classes(
             "w-full justify-around workspace-tabs"
         ) as areas:
+            areas.mark("workspace-navigation")
             for area in AREAS:
                 ui.tab(area, label=copy(f"nav_{area}"), icon=AREA_ICONS[area]).mark(f"nav-{area}")
 

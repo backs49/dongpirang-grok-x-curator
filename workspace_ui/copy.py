@@ -21,6 +21,11 @@ LANGUAGE_OPTIONS = {"ko": "한국어", "en": "English", "ja": "日本語"}
 
 _W = {
     # ─── 하단 내비게이션 ───
+    "nav_assist": {
+        "ko": "내 글",
+        "en": "Mine",
+        "ja": "自分の言葉",
+    },
     "nav_create": {
         "ko": "만들기",
         "en": "Create",
@@ -38,6 +43,16 @@ _W = {
     },
 
     # ─── 영역 안내문 ───
+    "assist_hint": {
+        "ko": "내가 쓴 말을 거든다. AI는 맞춤법과 리듬만 손보고, 없는 얘기는 넣지 않는다.",
+        "en": "Help with what you already wrote. AI only fixes spelling and rhythm and adds nothing new.",
+        "ja": "自分で書いた言葉を手伝う。AIは表記とリズムだけ整え、ないことは足さない。",
+    },
+    "assist_empty": {
+        "ko": "아직 준비 중이다.",
+        "en": "Coming soon.",
+        "ja": "準備中。",
+    },
     "create_hint": {
         "ko": "주제 한 줄이면 방향 세 개를 받고, 그중 하나로 포스트 한 편을 쓴다.",
         "en": "One line of topic gives three directions; pick one and write a single post.",
