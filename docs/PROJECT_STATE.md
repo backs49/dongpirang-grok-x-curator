@@ -20,9 +20,9 @@
 | 자동 발행 워커(live) | RELEASED / PASS / NOT_REQUIRED | publish_log 11-22 run_summary `live: true, posted: 0` (`TEST`) |
 | 실제 발행 실적 | BLOCKED (승인 대기) | 워커 경유 마지막 발행 2026-07-08. queue.json: published 4, rejected 10, draft 0 — 11-22 대기 2건 반려 (`TEST`) |
 | agy CLI 엔진(사이드바, Gemini 4 Neon, D-012) | RELEASED / PASS / APPROVED | 722 passed, 평가에서 Neon 채택·야간 배치 기준 미충족 ([task](tasks/archive/2026-11-22-agy-cli-provider.md)) (`TEST`) |
-| 야간 팁 기본 끔(D-013) | DONE / PASS / PENDING | 기본값과 명시적 켜기, `../../venv/bin/python -m pytest -q` → 789 passed (2026-11-28, `TEST`) |
-| 답글→원글(D-013) | DONE / PASS / PENDING | 후보·초안 저장·날조 가드 폴백, `../../venv/bin/python -m pytest -q` → 789 passed (2026-11-28, `TEST`) |
-| 하루 한 장면(D-013) | DONE / PASS / PENDING | 다듬기·JPEG 저장·사진 수동 발행 경로, `../../venv/bin/python -m pytest -q` → 789 passed (2026-11-28, `TEST`) |
+| 야간 팁 기본 끔(D-013) | RELEASED / PASS / APPROVED | 기본값과 명시적 켜기, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
+| 답글→원글(D-013) | RELEASED / PASS / APPROVED | 후보·초안 저장·날조 가드 폴백, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
+| 하루 한 장면(D-013) | RELEASED / PASS / APPROVED | 다듬기·JPEG 저장·사진 수동 발행 경로, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
 | 4d 주간 피드백 루프 | PLANNED (보류, D-004) | 발행 데이터 없음 |
 
 ## 알려진 결함과 위험
@@ -35,7 +35,7 @@
 
 ## 현재 우선순위
 
-1. 주인 글 거들기 작업의 통합 승인 대기(D-013)
+1. 주인 글 거들기(D-013) 운영 반영됨(2026-11-28 Owner 확정·재기동). 다음: 실제 입력에서 가드 폴백 비율 확인(설계 R1)
 2. 답글 활동 재개(Owner) 후 첫 씨앗이 초안까지 가는지 draft_log의 `reply_seed_added`로 확인
 3. Owner 확인 대기: AGENTS.md에 "`docs/` 상태 문서 한정 커밋 사전 승인" 문구를 넣을지, DECISIONS의 `PENDING`(D-004, D-005, D-009). 연속성 프로토콜 설치는 끝났다([archive](tasks/archive/2026-11-22-continuity-protocol.md), DONE / PASS / PENDING)
 
