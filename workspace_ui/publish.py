@@ -157,8 +157,8 @@ def x_status_url(tweet_id: str) -> str:
 # 화면
 # ─────────────────────────────────────────────────────────────
 
-def render_publish() -> None:
-    """발행 영역. workspace_ui.app 의 AREA_RENDERERS 가 부른다."""
+def render_publish() -> Callable[[], None]:
+    """발행 영역을 그리고 탭 진입 시 목록을 갱신할 콜백을 돌려준다."""
     store = _init_storage()
 
     ui.label(copy("nav_publish")).classes("workspace-area-title")
@@ -202,12 +202,17 @@ def render_publish() -> None:
         state["items"] = items
         repaint()
 
+    def refresh_on_enter() -> None:
+        if not store.get(_EDITOR_KEYS.job_id):
+            background_tasks.create(reload(), name="publish-load-on-enter")
+
     repaint()
     if not store.get(_EDITOR_KEYS.job_id):
         # 재접속 시 이미 재사용 에디터가 열려 있으면 _render_area 가 곧장
         # 그 화면으로 빠지고 목록(state["items"])은 전혀 쓰지 않는다 —
         # 그런 경우에 목록을 미리 불러오는 것은 헛일이다.
         background_tasks.create(reload(), name="publish-initial-load")
+    return refresh_on_enter
 
 
 def _render_area(
