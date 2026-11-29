@@ -23,6 +23,7 @@
 | 야간 팁 기본 끔(D-013) | RELEASED / PASS / APPROVED | 기본값과 명시적 켜기, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
 | 답글→원글(D-013) | RELEASED / PASS / APPROVED | 후보·초안 저장·날조 가드 폴백, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
 | 하루 한 장면(D-013) | RELEASED / PASS / APPROVED | 다듬기·JPEG 저장·사진 수동 발행 경로, `../../venv/bin/python -m pytest -q` → 790 passed (main 92e948b), :8081 재기동 2026-11-28 22:37 (`TEST`) |
+| 발행 화면 반려 버튼(NiceGUI) | RELEASED / PASS / APPROVED | 초안 탭 반려·되돌리기, `venv/bin/python -m pytest -q` → 795 passed, [task](tasks/2026-11-29-nicegui-reject-button.md) (`TEST`) |
 | 4d 주간 피드백 루프 | PLANNED (보류, D-004) | 발행 데이터 없음 |
 
 ## 알려진 결함과 위험

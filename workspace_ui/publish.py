@@ -123,6 +123,31 @@ def schedule_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | N
         return copy_module.deepcopy(content_queue.approve_draft(data, draft_id))
 
 
+def reject_publish_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
+    """초안 하나를 반려한다. 8501 발행 큐의 🚫 반려와 같은 content_queue.reject_draft
+    를 부른다(status=rejected, slot=None). 초안(draft) 상태가 아니면 아무것도
+    바꾸지 않고 None — 예약·발행된 글은 이 화면에서 반려하지 않는다."""
+    path = QUEUE_PATH if queue_path is None else queue_path
+    with content_queue.queue_transaction(path) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") != "draft":
+            return None
+        content_queue.reject_draft(data, draft_id)
+        return copy_module.deepcopy(draft)
+
+
+def undo_reject_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
+    """방금 반려한 초안을 초안 상태로 되돌린다. 반려 상태가 아니면 None.
+    반려는 초안에서만 일어나고 slot 은 원래 비어 있었으므로 status 만 돌린다."""
+    path = QUEUE_PATH if queue_path is None else queue_path
+    with content_queue.queue_transaction(path) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") != "rejected":
+            return None
+        draft["status"] = "draft"
+        return copy_module.deepcopy(draft)
+
+
 def reuse_history_item(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
     """히스토리(발행됐거나 반려된) 글 하나를 새 편집 가능한 초안으로
     복제한다. 원본은 절대 건드리지 않는다 — content_queue.duplicate_draft
@@ -222,7 +247,7 @@ def _render_area(
         _render_reuse_editor(store, repaint, reload)
         return
 
-    _render_filter_tabs(store, reload)
+    _render_filter_tabs(store, state, reload)
 
     items = state.get("items")
     if items is None:
@@ -232,17 +257,27 @@ def _render_area(
         return
 
     filter_name = _normalize_filter(store.get("publish_filter"))
+    last_rejected = state.get("last_rejected")
+    if filter_name == "draft" and last_rejected:
+        with ui.row().classes("w-full items-center justify-between").mark("publish-rejected-note"):
+            ui.label(copy("publish_rejected_notice")).classes("workspace-hint")
+            ui.button(
+                copy("publish_undo_reject"),
+                on_click=lambda: _undo_reject(last_rejected, state, reload),
+            ).props("flat dense").mark("publish-undo-reject")
+
     if not items:
         ui.label(copy(f"publish_empty_{filter_name}")) \
             .classes("workspace-hint").mark("publish-empty")
         return
 
     for draft in items:
-        _render_card(draft, filter_name, store, repaint, reload)
+        _render_card(draft, filter_name, store, state, repaint, reload)
 
 
-def _render_filter_tabs(store, reload: Callable[[], Awaitable[None]]) -> None:
+def _render_filter_tabs(store, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
     async def on_change(event) -> None:
+        state["last_rejected"] = None
         store["publish_filter"] = _normalize_filter(event.value)
         await reload()
 
@@ -257,6 +292,7 @@ def _render_card(
     draft: dict,
     filter_name: str,
     store,
+    state: dict,
     repaint: Callable[[], None],
     reload: Callable[[], Awaitable[None]],
 ) -> None:
@@ -318,6 +354,14 @@ def _render_card(
                 copy("publish_retry_cta"),
                 on_click=lambda: _schedule(draft_id, reload),
             ).props("unelevated dense").classes("w-full").mark(f"publish-retry-{draft_id}")
+
+        if filter_name == "draft" and draft.get("status") == "draft":
+            # 빠른 글쓰기 흐름을 가리지 않게 오른쪽 아래 작은 글자 버튼 하나.
+            with ui.row().classes("w-full justify-end"):
+                ui.button(
+                    copy("publish_reject_cta"),
+                    on_click=lambda: _reject(draft_id, state, reload),
+                ).props("flat dense size=sm color=grey-7").mark(f"publish-reject-{draft_id}")
 
 
 def _render_history_body(draft: dict, filter_name: str, store, repaint: Callable[[], None]) -> None:
@@ -387,6 +431,26 @@ async def _schedule(draft_id: str, reload: Callable[[], Awaitable[None]]) -> Non
         return
     if result is not None:
         ui.notify(copy("publish_scheduled_notice"))
+    await reload()
+
+
+async def _reject(draft_id: str, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        result = await run.io_bound(reject_publish_draft, draft_id, queue_path=QUEUE_PATH)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    state["last_rejected"] = draft_id if result is not None else None
+    await reload()
+
+
+async def _undo_reject(draft_id: str, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        await run.io_bound(undo_reject_draft, draft_id, queue_path=QUEUE_PATH)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    state["last_rejected"] = None
     await reload()
 
 
