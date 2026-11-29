@@ -537,6 +537,21 @@ _W = {
         "en": "Schedule into the next slot",
         "ja": "次のスロットに予約",
     },
+    "publish_reject_cta": {
+        "ko": "반려",
+        "en": "Reject",
+        "ja": "却下",
+    },
+    "publish_rejected_notice": {
+        "ko": "반려했어요. 실패 탭에서 다시 볼 수 있어요.",
+        "en": "Rejected. You can find it under Failed.",
+        "ja": "却下しました。失敗タブで確認できます。",
+    },
+    "publish_undo_reject": {
+        "ko": "되돌리기",
+        "en": "Undo",
+        "ja": "元に戻す",
+    },
     "publish_retry_cta": {
         "ko": "다시 예약",
         "en": "Reschedule",
