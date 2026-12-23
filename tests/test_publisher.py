@@ -9,6 +9,13 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+import requests
+from urllib3.exceptions import (
+    MaxRetryError,
+    NameResolutionError,
+    NewConnectionError,
+    ProtocolError,
+)
 
 import publisher as publisher_mod
 from content_queue import (
@@ -20,7 +27,7 @@ from content_queue import (
     save_queue,
 )
 from providers.base import ProviderError
-from publisher import XPublisher, load_env
+from publisher import PostNotSentError, XPublisher, load_env
 
 # scripts/ 는 패키지가 아니므로 파일 경로로 로드한다.
 _spec = importlib.util.spec_from_file_location(
@@ -115,7 +122,7 @@ class _FakePublisher:
 
     def post_text(self, text):
         if self.fail:
-            raise ProviderError("X API error HTTP 402: payment required")
+            raise PostNotSentError("X API error HTTP 402: payment required")
         self.posted.append(text)
         return {"id": f"tw{len(self.posted)}", "text": text}
 
@@ -372,15 +379,104 @@ class TestPublishWorker:
         assert summary["posted"] == 1
         result = load_queue(path)
         by_id = {d["id"]: d for d in result["drafts"]}
-        assert by_id[draft_a["id"]]["status"] == "approved"  # 되돌림 — 재시도 가능
+        assert by_id[draft_a["id"]]["status"] == "error"  # 결과를 모르는 예외 — 확인 필요
         assert by_id[draft_b["id"]]["status"] == "published"
         assert by_id[draft_b["id"]]["tweet_id"] == "tw1"
         events = _read_events(tmp_path)
         assert any(
-            e["event"] == "publish_failed" and e["draft_id"] == draft_a["id"]
+            e["event"] == "publish_outcome_unknown" and e["draft_id"] == draft_a["id"]
             for e in events
         )
         assert any(
             e["event"] == "published" and e["draft_id"] == draft_b["id"]
             for e in events
         )
+
+
+NEXT_RUN = datetime(2026, 7, 8, 19, 30)  # 같은 슬롯 유예시간(90분) 안의 다음 실행
+
+
+def _connection_error(reason):
+    """requests 가 실제로 만드는 모양: ConnectionError(MaxRetryError(reason=...))."""
+    return requests.exceptions.ConnectionError(
+        MaxRetryError(pool=None, url="/2/tweets", reason=reason)
+    )
+
+
+class _BadJsonResponse(_FakeResponse):
+    def json(self):
+        raise ValueError("not json")
+
+
+# X 가 글을 받았을 수도 있는 실패 — 자동으로 다시 보내면 안 된다.
+UNKNOWN_OUTCOMES = {
+    "read_timeout": requests.exceptions.ReadTimeout("read timed out"),
+    "connection_reset": requests.exceptions.ConnectionError(
+        ProtocolError("Connection aborted.", ConnectionResetError(104, "reset"))
+    ),
+    "http_500": _FakeResponse({"title": "Internal Server Error"}, 500),
+    "http_503": _FakeResponse({"title": "Service Unavailable"}, 503),
+    "http_408": _FakeResponse({"title": "Request Timeout"}, 408),
+    "created_but_bad_json": _BadJsonResponse("<html>", 201),
+    "created_without_id": _FakeResponse({"data": {}}, 201),
+}
+
+# 글이 올라가지 않은 것이 확실한 실패 — 다음 실행에서 다시 보내도 안전하다.
+DEFINITE_FAILURES = {
+    "connect_timeout": requests.exceptions.ConnectTimeout("connect timed out"),
+    "dns_failure": _connection_error(
+        NameResolutionError("api.x.com", None, OSError("name resolution failed"))
+    ),
+    "connection_refused": _connection_error(NewConnectionError(None, "refused")),
+    "http_400": _FakeResponse({"title": "Invalid Request"}, 400),
+    "http_401": _FakeResponse({"title": "Unauthorized"}, 401),
+    "http_402": _FakeResponse({"detail": "payment required"}, 402),
+    "http_403": _FakeResponse({"detail": "forbidden"}, 403),
+    "http_429": _FakeResponse({"title": "Too Many Requests"}, 429),
+}
+
+
+class TestRetryOnlyWhenNotPosted:
+    """진짜 XPublisher + 진짜 워커를 잇고 HTTP 만 가짜로 바꿔, 워커를 두 번
+    돌렸을 때 X 로 나가는 발행 요청 수를 센다."""
+
+    def _run_twice(self, tmp_path, monkeypatch, first_outcome):
+        monkeypatch.setattr(publish_worker, "LOG_PATH", tmp_path / "log.jsonl")
+        path, draft_id = _queue_with_approved(tmp_path, slot_iso="2026-07-08T19:00:00")
+        requests_sent = []
+
+        def fake_post(url, **kwargs):
+            requests_sent.append(kwargs["json"]["text"])
+            if len(requests_sent) > 1:
+                return _FakeResponse({"data": {"id": "2", "text": "발행할 글"}}, 201)
+            if isinstance(first_outcome, Exception):
+                raise first_outcome
+            return first_outcome
+
+        monkeypatch.setattr(publisher_mod.requests, "post", fake_post)
+        for now in (WED_EVENING, NEXT_RUN):
+            publish_worker.run(
+                now=now, live=True, queue_path=path, publisher=XPublisher(env=FAKE_ENV)
+            )
+        draft = load_queue(path)["drafts"][0]
+        events = [e for e in _read_events(tmp_path) if e.get("draft_id") == draft_id]
+        return requests_sent, draft, events
+
+    @pytest.mark.parametrize("outcome", UNKNOWN_OUTCOMES.values(), ids=UNKNOWN_OUTCOMES)
+    def test_unknown_outcome_stops_for_review(self, tmp_path, monkeypatch, outcome):
+        sent, draft, events = self._run_twice(tmp_path, monkeypatch, outcome)
+
+        assert sent == ["발행할 글"]  # 두 번째 실행은 다시 보내지 않는다
+        assert draft["status"] == "error"  # 화면의 "X 확인 후 다시 예약" 상태
+        assert "tweet_id" not in draft
+        assert [e["event"] for e in events] == ["publish_outcome_unknown"]
+        assert events[0]["error"]
+
+    @pytest.mark.parametrize("outcome", DEFINITE_FAILURES.values(), ids=DEFINITE_FAILURES)
+    def test_definite_failure_is_retried(self, tmp_path, monkeypatch, outcome):
+        sent, draft, events = self._run_twice(tmp_path, monkeypatch, outcome)
+
+        assert sent == ["발행할 글", "발행할 글"]
+        assert draft["status"] == "published"
+        assert draft["tweet_id"] == "2"
+        assert [e["event"] for e in events] == ["publish_failed", "published"]

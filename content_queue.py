@@ -28,7 +28,9 @@ status 는 여섯 가지다.
   - publishing: scripts/publish_worker.py 가 발행을 시도 중이라고 찜한
     상태 — 워커가 중간에 죽으면 다음 실행이 이 상태를 발견해 error 로
     돌린다(실제로 발행됐는지 알 수 없어서다)
-  - error: 발행 시도가 실패했거나 publishing 에서 회수됨. 사람 확인 필요
+  - error: 발행 결과를 알 수 없음(응답 시간 초과 등, 또는 publishing 에서
+    회수됨). 이미 올라갔을 수 있어 자동 재시도하지 않는다. 사람 확인 필요.
+    사진 글은 error_reason="media_manual" 로 이 상태가 된다(수동 발행 대상)
   - published: 발행 완료. tweet_id 가 있으면 API로 발행된 것이고,
     manual_published 가 True 면 사람이 수동으로 올리고 표시만 한 것 —
     이 두 경우는 절대 동시에 만들어지지 않는다

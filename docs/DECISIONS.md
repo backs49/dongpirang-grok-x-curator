@@ -23,6 +23,7 @@
 | D-011 | 2026-11-22 | 답글 씨앗 창 2일 → 3일 | APPROVED |
 | D-012 | 2026-11-22 | agy CLI 엔진: 도구 완전 차단 불가를 수용, plan+sandbox+빈 폴더로 제한 | APPROVED |
 | D-013 | 2026-11-28 | 주인 글 거들기로 전환 — 야간 팁 기본 끔, 날조 가드, 답글→원글, 하루 한 장면 | APPROVED |
+| D-014 | 2026-12-23 | 발행 결과를 모르는 실패는 자동 재시도하지 않고 `error`(확인 필요)로 멈춤 | PENDING (PR) |
 
 운영 지식(결정은 아니지만 재발 시 먼저 볼 것): venv는 저장소 안 `venv/` 고정(AGENTS.md), grok CLI 영상 400은 계정 `/privacy` opt-out이 원인(2026-08-11 opt-in 복구, `CHAT`).
 
@@ -111,3 +112,10 @@
 - Q5 하루 한 장면의 pillar는 `retrospective`다.
 - Q6 X 미디어 API 업로드는 이번 작업 범위 밖이다.
 - Q7 답글→원글에서 부모 글의 숫자는 인용할 수 없다(`numbers_from_context=False`).
+
+## D-014 발행 결과를 모르는 실패는 자동 재시도하지 않는다
+- 일자: 2026-12-23 · 출처: `TEST` tests/test_publisher.py `TestRetryOnlyWhenNotPosted`
+- 배경: X가 글을 받았는데 응답만 시간 초과되면 워커가 초안을 `approved`로 되돌려 다음 실행에서 같은 글을 또 보냈다. X `POST /2/tweets` 공식 문서에는 멱등 키가 없고, X가 중복을 막아 주는지는 확인하지 않았다.
+- 결정: `publisher.PostNotSentError`(키 없음·빈 본문, 연결 실패, 408을 뺀 4xx)만 재시도한다. 그 밖의 실패(응답 시간 초과, 전송 중 끊김, 5xx, 408, 응답 해석 실패, 예상 못 한 예외)는 `error`로 멈추고 `publish_outcome_unknown`을 남긴다. 새 예외 종류도 기본은 멈춤이다.
+- 선택지: 새 상태값 추가 / 기존 `error` 재사용 → 재사용. 두 화면이 이미 "X에 올라갔는지 확인한 뒤 다시 예약" 안내를 보여 준다.
+- 맞바꾼 것: 5xx 때 실제로는 안 올라간 글도 사람이 확인해야 다시 나간다.
