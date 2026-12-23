@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from content_queue import QUEUE_PATH, approve_draft, queue_transaction  # noqa: E402
-from publisher import XPublisher  # noqa: E402
+from publisher import PostNotSentError, XPublisher  # noqa: E402
 
 GRACE = timedelta(minutes=90)
 LOG_PATH = QUEUE_PATH.parent / "publish_log.jsonl"
@@ -56,8 +56,10 @@ def run(
        다른 워커 실행이 같은 초안을 다시 집지 않는다.
     2. 락 밖 — 찜한 초안에 대해서만 실제 X API 호출(post_text). 네트워크
        왕복 동안 큐 락을 잡지 않는다.
-    3. 기록 (락 아래, live 이고 클레임이 있을 때만) — 성공하면 published,
-       실패하면 슬롯을 유지한 채 approved 로 되돌려 다음 실행에서 재시도.
+    3. 기록 (락 아래, live 이고 클레임이 있을 때만) — 성공하면 published.
+       올라가지 않은 것이 확실한 실패(PostNotSentError)만 슬롯을 유지한 채
+       approved 로 되돌려 다음 실행에서 재시도한다. 결과를 알 수 없는
+       실패(응답 시간 초과 등)는 "error" 로 멈춰 사람이 X를 확인하게 한다.
     """
     now = now or datetime.now()
     if live and publisher is None:
@@ -114,13 +116,20 @@ def run(
     for claim in claims:
         try:
             result = publisher.post_text(claim["text"])
+        except PostNotSentError as exc:
+            results.append(
+                {"id": claim["id"], "ok": False, "retry": True, "error": str(exc)}
+            )
         except Exception as exc:
             # ProviderError 뿐 아니라 어떤 예외든(예: publisher.py 의
             # response.json() 파싱 실패) 여기서 잡아야 한다 — 좁게 잡으면
             # 이 배치 하나가 루프 전체를(이미 성공한 발행 포함) 중단시키고
             # 남은 클레임을 "publishing" 에 방치해 다음 실행에서 전부
-            # "error" 로 처리돼 버린다.
-            results.append({"id": claim["id"], "ok": False, "error": str(exc)})
+            # "error" 로 처리돼 버린다. 이미 올라갔을 수 있으므로 재시도하지
+            # 않는다 — 모르는 예외도 안전한 쪽(확인 필요)으로 떨어진다.
+            results.append(
+                {"id": claim["id"], "ok": False, "retry": False, "error": str(exc)}
+            )
         else:
             results.append({"id": claim["id"], "ok": True, "tweet_id": result["id"]})
 
@@ -154,16 +163,17 @@ def run(
                             "url": f"https://x.com/i/status/{r['tweet_id']}",
                         })
                 else:
+                    event = "publish_failed" if r["retry"] else "publish_outcome_unknown"
                     if draft is not None:
-                        draft["status"] = "approved"
+                        draft["status"] = "approved" if r["retry"] else "error"
                         log_event({
-                            "event": "publish_failed",
+                            "event": event,
                             "draft_id": draft["id"],
                             "error": r["error"],
                         })
                     else:
                         log_event({
-                            "event": "publish_failed",
+                            "event": event,
                             "draft_id": r["id"],
                             "error": r["error"],
                             "note": "draft removed before result could be recorded",
