@@ -16,6 +16,7 @@ launchd 가 매일 밤 23시에 실행한다. 절제형 설계:
 3. 소재 인박스에 미사용 소재가 있으면 최대 MAX_MATERIALS_PER_NIGHT 개를
    초안으로 변환한다 (진정성 원칙이 담긴 draft_from_material 프롬프트 사용).
 4. 변환할 소재가 하나도 없을 때만 팁(tip) 초안 1개를 키워드 기반으로 보충한다.
+   기본 꺼짐. queue.json 의 settings.tip_drafts_enabled 가 true 일 때만 켠다.
    키워드는 queue.json 의 settings.tip_keywords 로 바꿀 수 있다.
 
 2번을 1번에서 떼어낸 이유: 2026-11-04~19 에 승인 안 된 팁 초안 4건이 재고
@@ -261,6 +262,14 @@ def _reply_stock(data: dict) -> int:
     )
 
 
+def _tip_drafts_enabled(data: dict) -> bool:
+    """queue.json의 settings.tip_drafts_enabled가 JSON true일 때만 팁을 보충한다.
+
+    입력에 없던 경험으로 팁 초안 11건 중 10건이 반려되어 기본값을 껐다.
+    """
+    return (data.get("settings") or {}).get("tip_drafts_enabled") is True
+
+
 def run(grok=None, queue_path=QUEUE_PATH, notify=None, now=None, seed_source=None) -> dict:
     # 읽기 전용 스냅샷 — 리마인더 판단과 재고 계산에만 쓴다. 실제 저장은
     # 아래에서 각각 짧은 트랜잭션으로 재로드-수정한다 (LLM 호출 중 락을
@@ -349,19 +358,22 @@ def run(grok=None, queue_path=QUEUE_PATH, notify=None, now=None, seed_source=Non
     tip_draft_kwargs = None
     tip_drafts = 0
     if stock_open and from_materials == 0 and not materials_snapshot:
-        keywords = (data.get("settings") or {}).get("tip_keywords") or DEFAULT_TIP_KEYWORDS
-        result = grok.generate_ideas(keywords, length=0)
-        ideas = result.get("ideas") or []
-        if "error" in result or not ideas:
-            log_event({"event": "tip_draft_failed", "error": result.get("error", "no ideas")})
+        if not _tip_drafts_enabled(data):
+            log_event({"event": "tip_drafts_disabled"})
         else:
-            idea = ideas[0]
-            tip_draft_kwargs = {
-                "text": idea.get("content", ""),
-                "pillar": "tip",
-                "image_prompt": idea.get("image_prompt", ""),
-            }
-            tip_drafts = 1
+            keywords = (data.get("settings") or {}).get("tip_keywords") or DEFAULT_TIP_KEYWORDS
+            result = grok.generate_ideas(keywords, length=0)
+            ideas = result.get("ideas") or []
+            if "error" in result or not ideas:
+                log_event({"event": "tip_draft_failed", "error": result.get("error", "no ideas")})
+            else:
+                idea = ideas[0]
+                tip_draft_kwargs = {
+                    "text": idea.get("content", ""),
+                    "pillar": "tip",
+                    "image_prompt": idea.get("image_prompt", ""),
+                }
+                tip_drafts = 1
 
     # LLM 호출이 모두 끝난 뒤에만 락을 쥔다 — 짧은 트랜잭션 하나로 확정한다.
     if material_drafts or tip_draft_kwargs is not None or skipped_seeds:

@@ -114,11 +114,38 @@ def schedule_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | N
     발행은 scripts/publish_worker.py 배치의 몫이고, 여기서는 승인만 한다
     (기존 approve_draft 를 그대로 부른다).
 
-    draft_id 가 없거나 큐에서 사라졌으면 아무것도 바꾸지 않고 None."""
+    초안이 없거나 사진이 붙어 있으면 아무것도 바꾸지 않고 None."""
     path = QUEUE_PATH if queue_path is None else queue_path
     with content_queue.queue_transaction(path) as data:
-        draft = content_queue.approve_draft(data, draft_id)
-        return copy_module.deepcopy(draft) if draft is not None else None
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("media_paths"):
+            return None
+        return copy_module.deepcopy(content_queue.approve_draft(data, draft_id))
+
+
+def reject_publish_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
+    """초안 하나를 반려한다. 8501 발행 큐의 🚫 반려와 같은 content_queue.reject_draft
+    를 부른다(status=rejected, slot=None). 초안(draft) 상태가 아니면 아무것도
+    바꾸지 않고 None — 예약·발행된 글은 이 화면에서 반려하지 않는다."""
+    path = QUEUE_PATH if queue_path is None else queue_path
+    with content_queue.queue_transaction(path) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") != "draft":
+            return None
+        content_queue.reject_draft(data, draft_id)
+        return copy_module.deepcopy(draft)
+
+
+def undo_reject_draft(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
+    """방금 반려한 초안을 초안 상태로 되돌린다. 반려 상태가 아니면 None.
+    반려는 초안에서만 일어나고 slot 은 원래 비어 있었으므로 status 만 돌린다."""
+    path = QUEUE_PATH if queue_path is None else queue_path
+    with content_queue.queue_transaction(path) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") != "rejected":
+            return None
+        draft["status"] = "draft"
+        return copy_module.deepcopy(draft)
 
 
 def reuse_history_item(draft_id: str, *, queue_path: Path | None = None) -> dict | None:
@@ -155,8 +182,8 @@ def x_status_url(tweet_id: str) -> str:
 # 화면
 # ─────────────────────────────────────────────────────────────
 
-def render_publish() -> None:
-    """발행 영역. workspace_ui.app 의 AREA_RENDERERS 가 부른다."""
+def render_publish() -> Callable[[], None]:
+    """발행 영역을 그리고 탭 진입 시 목록을 갱신할 콜백을 돌려준다."""
     store = _init_storage()
 
     ui.label(copy("nav_publish")).classes("workspace-area-title")
@@ -200,12 +227,17 @@ def render_publish() -> None:
         state["items"] = items
         repaint()
 
+    def refresh_on_enter() -> None:
+        if not store.get(_EDITOR_KEYS.job_id):
+            background_tasks.create(reload(), name="publish-load-on-enter")
+
     repaint()
     if not store.get(_EDITOR_KEYS.job_id):
         # 재접속 시 이미 재사용 에디터가 열려 있으면 _render_area 가 곧장
         # 그 화면으로 빠지고 목록(state["items"])은 전혀 쓰지 않는다 —
         # 그런 경우에 목록을 미리 불러오는 것은 헛일이다.
         background_tasks.create(reload(), name="publish-initial-load")
+    return refresh_on_enter
 
 
 def _render_area(
@@ -215,7 +247,7 @@ def _render_area(
         _render_reuse_editor(store, repaint, reload)
         return
 
-    _render_filter_tabs(store, reload)
+    _render_filter_tabs(store, state, reload)
 
     items = state.get("items")
     if items is None:
@@ -225,17 +257,27 @@ def _render_area(
         return
 
     filter_name = _normalize_filter(store.get("publish_filter"))
+    last_rejected = state.get("last_rejected")
+    if filter_name == "draft" and last_rejected:
+        with ui.row().classes("w-full items-center justify-between").mark("publish-rejected-note"):
+            ui.label(copy("publish_rejected_notice")).classes("workspace-hint")
+            ui.button(
+                copy("publish_undo_reject"),
+                on_click=lambda: _undo_reject(last_rejected, state, reload),
+            ).props("flat dense").mark("publish-undo-reject")
+
     if not items:
         ui.label(copy(f"publish_empty_{filter_name}")) \
             .classes("workspace-hint").mark("publish-empty")
         return
 
     for draft in items:
-        _render_card(draft, filter_name, store, repaint, reload)
+        _render_card(draft, filter_name, store, state, repaint, reload)
 
 
-def _render_filter_tabs(store, reload: Callable[[], Awaitable[None]]) -> None:
+def _render_filter_tabs(store, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
     async def on_change(event) -> None:
+        state["last_rejected"] = None
         store["publish_filter"] = _normalize_filter(event.value)
         await reload()
 
@@ -250,6 +292,7 @@ def _render_card(
     draft: dict,
     filter_name: str,
     store,
+    state: dict,
     repaint: Callable[[], None],
     reload: Callable[[], Awaitable[None]],
 ) -> None:
@@ -286,7 +329,19 @@ def _render_card(
         # 정상적으로는 load_publish_items 가 이미 필터에 맞는 상태만
         # 돌려주지만, 예약 버튼은 반려 초안이 슬롯 큐로 돌아가면 안 되는
         # 안전 불변식과 직결되므로 여기서도 한 번 더 못 박는다.
-        if filter_name == "draft" and draft.get("status") == "draft":
+        if (
+            filter_name == "draft" and draft.get("status") == "draft" and draft.get("media_paths")
+        ) or (
+            filter_name == "failed" and draft.get("status") == "error"
+            and (draft.get("media_paths") or draft.get("error_reason") == "media_manual")
+        ):
+            ui.label(copy("scene_media_manual")).classes("workspace-hint")
+            ui.link(copy("editor_open_x"), editor.x_compose_url(draft.get("text", "")), new_tab=True) \
+                .classes("text-sm").mark(f"publish-manual-x-{draft_id}")
+            ui.button(
+                copy("editor_mark_published"), on_click=lambda: _mark_media_published(draft_id, reload),
+            ).props("outline dense").classes("w-full").mark(f"publish-manual-mark-{draft_id}")
+        elif filter_name == "draft" and draft.get("status") == "draft":
             ui.button(
                 copy("publish_schedule_cta"),
                 on_click=lambda: _schedule(draft_id, reload),
@@ -299,6 +354,14 @@ def _render_card(
                 copy("publish_retry_cta"),
                 on_click=lambda: _schedule(draft_id, reload),
             ).props("unelevated dense").classes("w-full").mark(f"publish-retry-{draft_id}")
+
+        if filter_name == "draft" and draft.get("status") == "draft":
+            # 빠른 글쓰기 흐름을 가리지 않게 오른쪽 아래 작은 글자 버튼 하나.
+            with ui.row().classes("w-full justify-end"):
+                ui.button(
+                    copy("publish_reject_cta"),
+                    on_click=lambda: _reject(draft_id, state, reload),
+                ).props("flat dense size=sm color=grey-7").mark(f"publish-reject-{draft_id}")
 
 
 def _render_history_body(draft: dict, filter_name: str, store, repaint: Callable[[], None]) -> None:
@@ -368,6 +431,46 @@ async def _schedule(draft_id: str, reload: Callable[[], Awaitable[None]]) -> Non
         return
     if result is not None:
         ui.notify(copy("publish_scheduled_notice"))
+    await reload()
+
+
+async def _reject(draft_id: str, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        result = await run.io_bound(reject_publish_draft, draft_id, queue_path=QUEUE_PATH)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    state["last_rejected"] = draft_id if result is not None else None
+    await reload()
+
+
+async def _undo_reject(draft_id: str, state: dict, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        await run.io_bound(undo_reject_draft, draft_id, queue_path=QUEUE_PATH)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    state["last_rejected"] = None
+    await reload()
+
+
+def _record_media_published(draft_id: str) -> bool:
+    with content_queue.queue_transaction(QUEUE_PATH) as data:
+        draft = content_queue.get_draft(data, draft_id)
+        if draft is None or draft.get("status") not in ("draft", "error"):
+            return False
+        if not draft.get("media_paths") and draft.get("error_reason") != "media_manual":
+            return False
+        return content_queue.mark_manual_published(data, draft_id) is not None
+
+
+async def _mark_media_published(draft_id: str, reload: Callable[[], Awaitable[None]]) -> None:
+    try:
+        published = await run.io_bound(_record_media_published, draft_id)
+    except TimeoutError:
+        ui.notify(copy("queue_busy"))
+        return
+    ui.notify(copy("editor_published" if published else "editor_publish_failed"))
     await reload()
 
 
