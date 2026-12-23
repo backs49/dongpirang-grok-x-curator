@@ -2,6 +2,8 @@
 
 2026-11-22 평가에서 Neon 선호율이 Claude 판정자 30%, Gemini 판정자 98%로 갈렸다([기록](tasks/archive/2026-11-22-agy-cli-provider.md)). AI 판정자로는 결론이 안 나서 계정 주인이 직접 고르는 도구다. 코드: `scripts/blind_tip_eval.py`.
 
+야간 팁은 기본으로 꺼져 있다(D-013). 이 비교는 앱에서 팁을 직접 만들 때 쓸 엔진을 고르는 데 쓴다. 날조 가드는 대조할 원문이 있는 글에만 걸려서 여기 나오는 팁에는 적용되지 않는다.
+
 ## 실행
 
 `agy`와 `claude`가 로그인돼 있고 `content_queue/voice_card.json`이 있는 맥의 저장소 루트에서 실행한다.
