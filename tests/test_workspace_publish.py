@@ -537,3 +537,100 @@ async def test_stale_reload_never_lets_a_rejected_draft_render_under_the_draft_f
         await user.should_not_see(marker=f"publish-schedule-{rejected_id}")
         await user.should_see(marker=f"publish-card-{draft_id}")
         await user.should_see(marker=f"publish-schedule-{draft_id}")
+
+
+# ─────────────────────────────────────────────────────────────
+# 반려 — 8501 발행 큐의 🚫 반려와 같은 동작(content_queue.reject_draft),
+# 되돌리기는 방금 반려한 초안 하나만 초안 상태로 돌린다.
+# ─────────────────────────────────────────────────────────────
+
+def test_reject_publish_draft_uses_the_legacy_reject_rule(tmp_path):
+    path = tmp_path / "queue.json"
+    with queue_transaction(path) as data:
+        draft = upsert_workspace_draft(data, draft_id=None, text="반려할 글", pillar="tip")
+
+    rejected = publish.reject_publish_draft(draft["id"], queue_path=path)
+
+    assert rejected["status"] == "rejected"
+    stored = next(d for d in load_queue(path)["drafts"] if d["id"] == draft["id"])
+    assert stored["status"] == "rejected"
+    assert stored["slot"] is None
+    assert stored["text"] == "반려할 글"
+    assert load_publish_items("draft", queue_path=path) == []
+    assert [d["id"] for d in load_publish_items("failed", queue_path=path)] == [draft["id"]]
+
+
+def test_reject_publish_draft_only_touches_draft_status(tmp_path):
+    path = tmp_path / "queue.json"
+    with queue_transaction(path) as data:
+        approved = upsert_workspace_draft(data, draft_id=None, text="예약된 글", pillar="tip")
+        approved["status"] = "approved"
+        approved["slot"] = "2026-12-01T08:00:00"
+
+    assert publish.reject_publish_draft(approved["id"], queue_path=path) is None
+    assert publish.reject_publish_draft("missing", queue_path=path) is None
+    stored = next(d for d in load_queue(path)["drafts"] if d["id"] == approved["id"])
+    assert stored["status"] == "approved"
+    assert stored["slot"] == "2026-12-01T08:00:00"
+
+
+def test_undo_reject_returns_only_a_rejected_draft_to_draft(tmp_path):
+    path = tmp_path / "queue.json"
+    with queue_transaction(path) as data:
+        draft = upsert_workspace_draft(data, draft_id=None, text="되돌릴 글", pillar="tip")
+        published = upsert_workspace_draft(data, draft_id=None, text="나간 글", pillar="tip")
+        published["status"] = "published"
+
+    publish.reject_publish_draft(draft["id"], queue_path=path)
+    restored = publish.undo_reject_draft(draft["id"], queue_path=path)
+
+    assert restored["status"] == "draft"
+    assert [d["id"] for d in load_publish_items("draft", queue_path=path)] == [draft["id"]]
+    assert publish.undo_reject_draft(published["id"], queue_path=path) is None
+    assert next(
+        d for d in load_queue(path)["drafts"] if d["id"] == published["id"]
+    )["status"] == "published"
+
+
+async def test_reject_button_moves_a_draft_to_failed_and_undo_brings_it_back(monkeypatch, tmp_path):
+    path = tmp_path / "queue.json"
+    monkeypatch.setattr(publish, "QUEUE_PATH", path)
+    seeded = _seed_all_statuses(path)
+    draft_id = seeded["draft"]["id"]
+
+    async with user_simulation(build_workspace) as user:
+        await user.open("/")
+        user.find(marker="nav-publish").click()
+        await user.should_see(marker=f"publish-reject-{draft_id}")
+        # 예약 카드에는 반려 버튼이 없다 — 초안 탭에서만 판단한다.
+        user.find(marker="publish-filter-scheduled").click()
+        await user.should_not_see(marker=f"publish-reject-{seeded['approved']['id']}")
+        user.find(marker="publish-filter-draft").click()
+
+        user.find(marker=f"publish-reject-{draft_id}").click()
+        await user.should_not_see(marker=f"publish-card-{draft_id}")
+        await _wait_until(
+            lambda: next(d for d in load_queue(path)["drafts"] if d["id"] == draft_id)["status"]
+            == "rejected"
+        )
+        await user.should_see(marker="publish-undo-reject")
+
+        user.find(marker="publish-undo-reject").click()
+        await user.should_see(marker=f"publish-card-{draft_id}")
+        await user.should_not_see(marker="publish-undo-reject")
+        assert next(
+            d for d in load_queue(path)["drafts"] if d["id"] == draft_id
+        )["status"] == "draft"
+
+
+async def test_media_draft_can_also_be_rejected(monkeypatch, tmp_path):
+    path = tmp_path / "queue.json"
+    monkeypatch.setattr(publish, "QUEUE_PATH", path)
+    with queue_transaction(path) as data:
+        draft = upsert_workspace_draft(data, draft_id=None, text="사진 글", pillar="retrospective")
+        draft["media_paths"] = ["/tmp/x.jpg"]
+
+    async with user_simulation(build_workspace) as user:
+        await user.open("/")
+        user.find(marker="nav-publish").click()
+        await user.should_see(marker=f"publish-reject-{draft['id']}")
