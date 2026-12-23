@@ -25,3 +25,6 @@ graphify-out/
 
 # 개인용 Claude 지침 (연속성 프로토콜)
 CLAUDE.local.md
+
+# ai-fleet 실행 산출물 (로그·프롬프트·잠금)
+.ai/
