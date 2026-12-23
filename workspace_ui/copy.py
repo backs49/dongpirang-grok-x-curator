@@ -21,6 +21,11 @@ LANGUAGE_OPTIONS = {"ko": "한국어", "en": "English", "ja": "日本語"}
 
 _W = {
     # ─── 하단 내비게이션 ───
+    "nav_assist": {
+        "ko": "내 글",
+        "en": "Mine",
+        "ja": "自分の言葉",
+    },
     "nav_create": {
         "ko": "만들기",
         "en": "Create",
@@ -38,6 +43,16 @@ _W = {
     },
 
     # ─── 영역 안내문 ───
+    "assist_hint": {
+        "ko": "내가 쓴 말을 거든다. AI는 맞춤법과 리듬만 손보고, 없는 얘기는 넣지 않는다.",
+        "en": "Help with what you already wrote. AI only fixes spelling and rhythm and adds nothing new.",
+        "ja": "自分で書いた言葉を手伝う。AIは表記とリズムだけ整え、ないことは足さない。",
+    },
+    "assist_empty": {
+        "ko": "아직 준비 중이다.",
+        "en": "Coming soon.",
+        "ja": "準備中。",
+    },
     "create_hint": {
         "ko": "주제 한 줄이면 방향 세 개를 받고, 그중 하나로 포스트 한 편을 쓴다.",
         "en": "One line of topic gives three directions; pick one and write a single post.",
@@ -160,6 +175,83 @@ _W = {
         "ko": "이 방향으로 쓰기",
         "en": "Write this one",
         "ja": "この方向で書く",
+    },
+
+    # ─── 내 글: 답글 → 원글 ───
+    "reply_promote_title": {
+        "ko": "반응 좋았던 내 답글",
+        "en": "My replies that drew engagement",
+        "ja": "反応がよかった自分の返信",
+    },
+    "reply_promote_hint": {
+        "ko": "내가 단 답글을 원글로 옮긴다. 내 문장은 그대로 두고 맥락 한 줄만 보탠다.",
+        "en": "Turn a reply into a standalone post. Keep your wording and add just one line of context.",
+        "ja": "自分の返信を単独の投稿にする。自分の言葉はそのままに、文脈を一行だけ足す。",
+    },
+    "reply_promote_empty": {
+        "ko": "최근 {days}일 안에 옮길 만한 답글이 없다.",
+        "en": "No eligible replies from the past {days} days.",
+        "ja": "直近{days}日間に投稿にできる返信はない。",
+    },
+    "reply_promote_archive_at": {
+        "ko": "기준: {at}",
+        "en": "As of {at}",
+        "ja": "{at}時点",
+    },
+    "reply_promote_metrics": {
+        "ko": "노출 {impressions} · 좋아요 {likes} · 답글 {replies}",
+        "en": "{impressions} views · {likes} likes · {replies} replies",
+        "ja": "表示 {impressions} · いいね {likes} · 返信 {replies}",
+    },
+    "reply_promote_make": {
+        "ko": "원글로 만들기",
+        "en": "Turn into a post",
+        "ja": "投稿にする",
+    },
+    "reply_promote_original_label": {
+        "ko": "내 답글 그대로",
+        "en": "My original reply",
+        "ja": "返信の原文",
+    },
+    "reply_promote_ai_label": {
+        "ko": "맥락을 보탠 글",
+        "en": "Post with context",
+        "ja": "文脈を足した投稿",
+    },
+    "reply_promote_fallback_notice": {
+        "ko": "AI가 답글에 없던 내용({detail})을 넣어서 답글 그대로 두었다.",
+        "en": "AI added material beyond your reply ({detail}), so your original reply was kept.",
+        "ja": "AIが返信にない内容（{detail}）を足したため、原文を残した。",
+    },
+    "reply_promote_fallback_length": {
+        "ko": "길이 초과",
+        "en": "too much added text",
+        "ja": "加筆が長すぎる",
+    },
+    "reply_promote_fallback_words": {
+        "ko": "새 표현이 너무 많음",
+        "en": "too many new words",
+        "ja": "新しい表現が多すぎる",
+    },
+    "reply_promote_skip_notice": {
+        "ko": "AI는 원글 없이 뜻이 안 통한다고 봤다: {reason}. 올릴지는 직접 정한다.",
+        "en": "AI flagged that the reply needs the parent post to make sense ({reason}). You can decide whether to post it.",
+        "ja": "AIは元の投稿がないと意味が伝わらないと判断した（{reason}）。投稿するかは自分で決める。",
+    },
+    "reply_promote_pick": {
+        "ko": "이걸로 초안",
+        "en": "Save this draft",
+        "ja": "この内容で下書き",
+    },
+    "reply_promote_saved": {
+        "ko": "초안으로 넣었다. 발행은 승인해야 나간다.",
+        "en": "Saved as a draft. Publishing requires approval.",
+        "ja": "下書きに保存した。公開には承認が必要。",
+    },
+    "reply_promote_already": {
+        "ko": "이 답글은 이미 초안이 있다.",
+        "en": "This reply already has a draft.",
+        "ja": "この返信の下書きはすでにある。",
     },
 
     # ─── 다듬기: 원문 입력 ───
@@ -295,6 +387,103 @@ _W = {
         "ja": "保存ロックの待ち時間を超えた。少し後に再試行する。",
     },
 
+    # ─── 내 글: 하루 한 장면 ───
+    "scene_title": {
+        "ko": "하루 한 장면",
+        "en": "A moment from today",
+        "ja": "今日のひとコマ",
+    },
+    "scene_hint": {
+        "ko": "오늘 있었던 일 한두 줄. 사진은 있으면 붙인다.",
+        "en": "Write a line or two about today. Add a photo if you like.",
+        "ja": "今日の出来事を一、二行。写真も添えられます。",
+    },
+    "scene_placeholder": {
+        "ko": "예: 퇴근길에 본 노을이 배포 로그보다 길었다",
+        "en": "Example: The sunset on my way home outlasted the deploy logs",
+        "ja": "例：帰り道の夕焼けはデプロイログより長かった",
+    },
+    "scene_required": {
+        "ko": "한 줄이라도 먼저 적는다.",
+        "en": "Write at least one line first.",
+        "ja": "まず一行書いてください。",
+    },
+    "scene_too_long": {
+        "ko": "280자까지만 받는다.",
+        "en": "Keep it to 280 characters.",
+        "ja": "280文字まで入力できます。",
+    },
+    "scene_photo_label": {
+        "ko": "사진 붙이기(선택)",
+        "en": "Attach a photo (optional)",
+        "ja": "写真を添付（任意）",
+    },
+    "scene_photo_too_big": {
+        "ko": "사진은 5MB까지다.",
+        "en": "Photos can be up to 5 MB.",
+        "ja": "写真は5 MBまでです。",
+    },
+    "scene_photo_bad_type": {
+        "ko": "JPG(.jpg, .jpeg), PNG, GIF, WebP 사진을 선택해 주세요.",
+        "en": "Choose a JPG (.jpg, .jpeg), PNG, GIF, or WebP image.",
+        "ja": "JPG（.jpg、.jpeg）、PNG、GIF、WebPの写真を選んでください。",
+    },
+    "scene_photo_save_error": {
+        "ko": "사진을 저장하지 못했어요. 다시 시도해 주세요.",
+        "en": "Couldn't save the photo. Try again.",
+        "ja": "写真を保存できませんでした。もう一度お試しください。",
+    },
+    "scene_remove_photo": {
+        "ko": "첨부 사진 빼기",
+        "en": "Remove attached photo",
+        "ja": "添付した写真を外す",
+    },
+    "scene_submit": {
+        "ko": "다듬어 보기",
+        "en": "Polish my text",
+        "ja": "文章を整える",
+    },
+    "scene_original_label": {
+        "ko": "내가 쓴 그대로",
+        "en": "My original",
+        "ja": "自分で書いた文",
+    },
+    "scene_polished_label": {
+        "ko": "다듬은 글",
+        "en": "Polished text",
+        "ja": "整えた文",
+    },
+    "scene_same_notice": {
+        "ko": "고칠 데가 없어서 그대로 두었다.",
+        "en": "Your text was ready as written.",
+        "ja": "直すところがなかったので、そのままにしました。",
+    },
+    "scene_fallback_notice": {
+        "ko": "AI가 없던 내용({detail})을 넣어서 원문 그대로 두었다.",
+        "en": "AI added details ({detail}), so we kept your original.",
+        "ja": "AIが元の文にない内容（{detail}）を足したため、原文を残しました。",
+    },
+    "scene_guard_detail": {
+        "ko": "검사를 통과하지 못한 수정",
+        "en": "edits that failed validation",
+        "ja": "確認を通過しなかった修正",
+    },
+    "scene_pick": {
+        "ko": "이걸로 초안",
+        "en": "Save this draft",
+        "ja": "これを下書きにする",
+    },
+    "scene_saved": {
+        "ko": "초안으로 넣었다. 발행은 승인해야 나간다.",
+        "en": "Saved as a draft. Review it before publishing.",
+        "ja": "下書きに保存しました。公開前にご確認ください。",
+    },
+    "scene_media_manual": {
+        "ko": "사진이 있는 글은 자동 발행하지 않는다. X 작성 화면에서 사진을 붙여 올리고 '게시했음'을 누른다.",
+        "en": "Add the photo in the X composer, publish the post, then select ‘Mark as posted’. Photo posts are published manually.",
+        "ja": "Xの投稿画面で写真を添えて投稿し、「投稿済みにする」を押してください。写真付きの投稿は手動で公開します。",
+    },
+
     # ─── 발행: 필터 ───
     "publish_filter_draft": {
         "ko": "초안",
@@ -347,6 +536,21 @@ _W = {
         "ko": "다음 슬롯에 예약",
         "en": "Schedule into the next slot",
         "ja": "次のスロットに予約",
+    },
+    "publish_reject_cta": {
+        "ko": "반려",
+        "en": "Reject",
+        "ja": "却下",
+    },
+    "publish_rejected_notice": {
+        "ko": "반려했어요. 실패 탭에서 다시 볼 수 있어요.",
+        "en": "Rejected. You can find it under Failed.",
+        "ja": "却下しました。失敗タブで確認できます。",
+    },
+    "publish_undo_reject": {
+        "ko": "되돌리기",
+        "en": "Undo",
+        "ja": "元に戻す",
     },
     "publish_retry_cta": {
         "ko": "다시 예약",

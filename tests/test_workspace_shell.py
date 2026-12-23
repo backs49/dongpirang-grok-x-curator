@@ -1,4 +1,4 @@
-"""모바일 워크스페이스 셸 — 하단 3영역, 설정 다이얼로그, 카피/테마 토큰."""
+"""모바일 워크스페이스 셸 — 하단 4영역, 설정 다이얼로그, 카피/테마 토큰."""
 
 from nicegui import ElementFilter, ui
 from nicegui.testing import user_simulation
@@ -9,9 +9,10 @@ from workspace_ui.copy import copy
 from workspace_ui.theme import WORKSPACE_CSS
 
 
-async def test_shell_shows_three_mobile_areas():
+async def test_shell_shows_four_mobile_areas():
     async with user_simulation(build_workspace) as user:
         await user.open("/")
+        await user.should_see("내 글")
         await user.should_see("만들기")
         await user.should_see("다듬기")
         await user.should_see("발행")
@@ -51,6 +52,7 @@ async def test_changing_the_language_rebuilds_the_bottom_navigation():
         user.find(marker="settings-save").click()
 
         # 서버 재시작 없이 같은 세션에서 문구가 바뀐다.
+        await user.should_see("Mine")
         await user.should_see("Create")
         await user.should_see("Polish")
         await user.should_see("Publish")

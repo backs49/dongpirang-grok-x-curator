@@ -22,6 +22,7 @@
 | D-010 | 2026-11-22 | 연속성 프로토콜 도입(claude-mem 대체) | APPROVED |
 | D-011 | 2026-11-22 | 답글 씨앗 창 2일 → 3일 | APPROVED |
 | D-012 | 2026-11-22 | agy CLI 엔진: 도구 완전 차단 불가를 수용, plan+sandbox+빈 폴더로 제한 | APPROVED |
+| D-013 | 2026-11-28 | 주인 글 거들기로 전환 — 야간 팁 기본 끔, 날조 가드, 답글→원글, 하루 한 장면 | APPROVED |
 | D-014 | 2026-12-23 | 발행 결과를 모르는 실패는 자동 재시도하지 않고 `error`(확인 필요)로 멈춤 | PENDING (PR) |
 
 운영 지식(결정은 아니지만 재발 시 먼저 볼 것): venv는 저장소 안 `venv/` 고정(AGENTS.md), grok CLI 영상 400은 계정 `/privacy` opt-out이 원인(2026-08-11 opt-in 복구, `CHAT`).
@@ -99,10 +100,22 @@
 - 범위: 사이드바 선택 엔진만. 야간 배치 사용은 평가 점수가 확실히 높을 때 별도 승인.
 - 근거 실측: [tasks/2026-11-22-agy-cli-provider.md](tasks/archive/2026-11-22-agy-cli-provider.md)
 
+## D-013 주인 글 거들기로 전환
+- 일자: 2026-11-28 · 승인: **APPROVED** · 출처: `APPROVAL` [Owner 지시 원문](decisions/2026-11-28-owner-assist-direction.md)
+- 근거: 노출의 8할 이상이 답글에서 나왔고, 10월에는 답글 135개와 원글 1개를 썼다. 야간 AI 팁 초안은 11건 중 10건이 반려됐고, 프롬프트를 보강한 뒤에도 절반 가까이가 경험을 지어냈다. AI의 역할을 주인이 직접 쓴 글을 다듬는 데로 좁히고 코드로 검증한다. [설계 0절](tasks/2026-11-28-owner-assist-design.md#0-왜-바꾸나)
+- 결정: 야간 팁은 기본으로 끈다(`settings.tip_drafts_enabled`). `fabrication_guard.py`가 위반을 감지하면 주인 원문으로 폴백한다. 반응 좋은 답글은 `reply_promote`로 원글 초안으로 바꾸고, 짧은 기록은 `daily_scene`에서 하루 한 장면으로 다듬는다. 모든 저장은 초안으로 시작하며 사진이 있는 글은 수동으로 발행한다.
+- 승인 범위: 방향과 세 기능은 Owner 원문으로 APPROVED. 아래 Q1~Q7 답은 지휘 세션이 정한 기본값을 Owner가 그대로 확정했다(**APPROVED**, 2026-11-28 22:4x KST, 출처 `APPROVAL` Home Chat 전달 원문: "추천기는 기본값대로 확정하고 다시 띄워").
+- Q1 팁을 다시 켜려면 `content_queue/queue.json`의 `settings.tip_drafts_enabled`를 직접 편집해 JSON 불리언 `true`로 지정한다.
+- Q2 ‘내 글’을 첫 탭이자 기본 착지 탭으로 둔다. 이전에 저장한 유효한 탭은 복원한다.
+- Q3 야간 배치에서 답글이 가드에 걸리면 답글 원문을 초안으로 저장한다.
+- Q4 답글 후보의 북마크 가중치는 1.0, 조회 범위는 최근 14일이다.
+- Q5 하루 한 장면의 pillar는 `retrospective`다.
+- Q6 X 미디어 API 업로드는 이번 작업 범위 밖이다.
+- Q7 답글→원글에서 부모 글의 숫자는 인용할 수 없다(`numbers_from_context=False`).
+
 ## D-014 발행 결과를 모르는 실패는 자동 재시도하지 않는다
 - 일자: 2026-12-23 · 출처: `TEST` tests/test_publisher.py `TestRetryOnlyWhenNotPosted`
 - 배경: X가 글을 받았는데 응답만 시간 초과되면 워커가 초안을 `approved`로 되돌려 다음 실행에서 같은 글을 또 보냈다. X `POST /2/tweets` 공식 문서에는 멱등 키가 없고, X가 중복을 막아 주는지는 확인하지 않았다.
 - 결정: `publisher.PostNotSentError`(키 없음·빈 본문, 연결 실패, 408을 뺀 4xx)만 재시도한다. 그 밖의 실패(응답 시간 초과, 전송 중 끊김, 5xx, 408, 응답 해석 실패, 예상 못 한 예외)는 `error`로 멈추고 `publish_outcome_unknown`을 남긴다. 새 예외 종류도 기본은 멈춤이다.
 - 선택지: 새 상태값 추가 / 기존 `error` 재사용 → 재사용. 두 화면이 이미 "X에 올라갔는지 확인한 뒤 다시 예약" 안내를 보여 준다.
 - 맞바꾼 것: 5xx 때 실제로는 안 올라간 글도 사람이 확인해야 다시 나간다.
-- 번호: D-013은 아직 push되지 않은 로컬 커밋에서 쓰고 있어 건너뛰었다.

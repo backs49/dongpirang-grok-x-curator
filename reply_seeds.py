@@ -17,11 +17,14 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import stance_archive
+from x_algo_weights import WEIGHTS
 
 # 최근 며칠 안 답글만 본다. 지난 소재는 이미 식은 얘기다. 2일이던 것을 답글이
 # 하루 0~1건으로 줄어든 11월에 3일로 늘렸다(D-011).
 WINDOW_DAYS = 3
 MAX_SEEDS = 2
+PROMOTE_WINDOW_DAYS = 14
+PROMOTE_LIMIT = 10
 # @멘션·링크·기호를 뺀 글자 수. 10월 답글 135개 중 15자 이상은 약 60개였다.
 MIN_CORE_CHARS = 15
 # 인사·축하·위로·감사는 상대에게 하는 말이라 혼자 서는 글이 못 된다.
@@ -83,26 +86,93 @@ def pick_seeds(
         generated = stance_archive._generated_corpus()
     scored = []
     for row in rows:
-        rid = str(row.get("id", ""))
-        raw = row.get("text")
-        if not rid.isdigit() or not isinstance(raw, str):
+        candidate = _eligible(row, generated=generated)
+        if candidate is None:
             continue
+        rid = candidate["reply_id"]
         if after_id and int(rid) <= int(after_id):
             continue
-        created = _created(row)
-        if created is None or created < cutoff:
+        if candidate["created_at"] < cutoff:
             continue
-        parent = _parent_id(row)
-        if parent is None and not raw.lstrip().startswith("@"):
-            continue  # 원글이다
-        text = _clean(raw)
-        core = stance_archive._norm(text)
-        if len(core) < MIN_CORE_CHARS or _SOCIAL.search(text) or _PRIVATE.search(text):
-            continue
-        if len(core) >= 15 and core[:25] in generated:
-            continue  # 이 도구가 만든 글을 답글로 옮긴 것
-        impressions = (row.get("public_metrics") or {}).get("impression_count", 0) or 0
-        score = len(core) + 8 * math.log10(1 + impressions)
-        scored.append((score, {"reply_id": rid, "parent_id": parent, "text": text}))
+        impressions = candidate["metrics"].get("impression_count") or 0
+        score = seed_score(candidate["core_len"], impressions)
+        scored.append((score, {key: candidate[key] for key in ("reply_id", "parent_id", "text")}))
     scored.sort(key=lambda x: -x[0])
     return [seed for _, seed in scored[:limit]]
+
+
+def _eligible(row: dict, *, generated: str) -> dict | None:
+    """두 선별 경로의 공통 필터. 기간과 워터마크는 호출자가 검사한다."""
+    rid = str(row.get("id", ""))
+    raw = row.get("text")
+    if not rid.isdigit() or not isinstance(raw, str):
+        return None
+    created = _created(row)
+    if created is None:
+        return None
+    parent = _parent_id(row)
+    if parent is None and not raw.lstrip().startswith("@"):
+        return None
+    text = _clean(raw)
+    core = stance_archive._norm(text)
+    if len(core) < MIN_CORE_CHARS or _SOCIAL.search(text) or _PRIVATE.search(text):
+        return None
+    if core[:25] in generated:
+        return None
+    return {
+        "reply_id": rid,
+        "parent_id": parent,
+        "text": text,
+        "core_len": len(core),
+        "created_at": created,
+        "metrics": row.get("public_metrics") or {},
+    }
+
+
+def seed_score(core_len: int, impressions: int) -> float:
+    return core_len + 8 * math.log10(1 + impressions)
+
+
+def reaction_score(metrics: dict | None) -> float:
+    metrics = metrics or {}
+    return (
+        (metrics.get("reply_count") or 0) * WEIGHTS["reply"]
+        + (metrics.get("quote_count") or 0) * WEIGHTS["quote"]
+        + (metrics.get("retweet_count") or 0) * WEIGHTS["retweet"]
+        + (metrics.get("like_count") or 0) * WEIGHTS["favorite"]
+        + (metrics.get("bookmark_count") or 0) * 1.0
+    )
+
+
+def promote_score(core_len: int, metrics: dict) -> float:
+    return seed_score(core_len, metrics.get("impression_count") or 0) + 10 * math.log10(
+        1 + reaction_score(metrics)
+    )
+
+
+def rank_replies(
+    rows: list[dict],
+    *,
+    now: datetime,
+    days: int = PROMOTE_WINDOW_DAYS,
+    limit: int = PROMOTE_LIMIT,
+    generated: str | None = None,
+    exclude_ids: frozenset[str] | set[str] = frozenset(),
+) -> list[dict]:
+    """최근 답글을 반응 점수 내림차순으로 정렬한다."""
+    cutoff = now.astimezone(timezone.utc) - timedelta(days=days)
+    if generated is None:
+        generated = stance_archive._generated_corpus()
+    candidates = []
+    for row in rows:
+        candidate = _eligible(row, generated=generated)
+        if candidate is None or candidate["reply_id"] in exclude_ids:
+            continue
+        created = candidate["created_at"]
+        if created < cutoff:
+            continue
+        candidate["created_at"] = created.isoformat()
+        candidate["score"] = promote_score(candidate.pop("core_len"), candidate["metrics"])
+        candidates.append(candidate)
+    candidates.sort(key=lambda candidate: candidate["score"], reverse=True)
+    return candidates[:limit]

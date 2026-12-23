@@ -127,6 +127,7 @@ class TestGenerateDrafts:
 
     def test_tip_fallback_when_no_materials_and_low_stock(self, tmp_path):
         data = empty_queue()
+        data["settings"] = {"tip_drafts_enabled": True}
 
         summary, saved, grok = _run(tmp_path, data)
 
@@ -134,6 +135,25 @@ class TestGenerateDrafts:
         assert summary["tip_drafts"] == 1
         assert saved["drafts"][0]["pillar"] == "tip"
         assert grok.idea_calls  # generate_ideas 사용
+
+    @pytest.mark.parametrize("settings", [None, {"tip_drafts_enabled": "true"}])
+    def test_tip_is_disabled_without_explicit_true(self, tmp_path, settings):
+        data = empty_queue()
+        if settings is not None:
+            data["settings"] = settings
+
+        summary, saved, grok = _run(tmp_path, data)
+
+        assert summary == {
+            "from_materials": 0,
+            "tip_drafts": 0,
+            "skipped": False,
+            "reply_seeds_added": 0,
+            "reply_seeds_skipped": 0,
+        }
+        assert saved["drafts"] == []
+        assert grok.idea_calls == []
+        assert '"event": "tip_drafts_disabled"' in generate_drafts.LOG_PATH.read_text()
 
     def test_full_stock_blocks_materials_and_tips(self, tmp_path):
         data = empty_queue()
@@ -193,7 +213,7 @@ class TestGenerateDrafts:
 
     def test_custom_tip_keywords_from_settings(self, tmp_path):
         data = empty_queue()
-        data["settings"] = {"tip_keywords": "고양이 만화, 통영 여행"}
+        data["settings"] = {"tip_keywords": "고양이 만화, 통영 여행", "tip_drafts_enabled": True}
 
         _, _, grok = _run(tmp_path, data)
 
@@ -413,7 +433,9 @@ class TestReplySeeds:
         def boom(after, now):
             raise RuntimeError("x api down")
 
-        summary, saved, grok = _run(tmp_path, empty_queue(), seed_source=boom)
+        data = empty_queue()
+        data["settings"] = {"tip_drafts_enabled": True}
+        summary, saved, grok = _run(tmp_path, data, seed_source=boom)
 
         assert summary["reply_seeds_added"] == 0
         assert summary["tip_drafts"] == 1  # 기존 팁 흐름은 그대로
@@ -490,6 +512,7 @@ class TestReplySeedGate:
     def test_leftover_reply_material_does_not_block_tip(self, tmp_path):
         # 변환에 실패해 남은 답글 소재가, 답글 재고가 찬 동안 팁 보충까지 막으면 안 된다.
         data = empty_queue()
+        data["settings"] = {"tip_drafts_enabled": True}
         _full_reply_stock(data)
         add_material(data, "남은 답글", extra={"origin": "reply", "reply_id": "left"})
 
