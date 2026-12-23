@@ -80,7 +80,12 @@ def test_draft_from_reply_prompt_and_result(monkeypatch, tmp_path):
     monkeypatch.setattr(stance_archive, "ARCHIVE_PATH", tmp_path / "none.json")
     cap = _Capture({"skip": False, "post": "엑스 밖은 아직 AI 초기 시장이더라고요 ㅋㅋ"})
     result = grok_client.GrokClient(provider=cap).draft_from_reply("AI는 아직도 초기 시장", "털린 사람 얘기")
-    assert result == {"post": "엑스 밖은 아직 AI 초기 시장이더라고요 ㅋㅋ", "pillar": "curation", "image_prompt": ""}
+    assert result["post"] == "엑스 밖은 아직 AI 초기 시장이더라고요 ㅋㅋ"
+    assert result["pillar"] == "curation"
+    assert result["image_prompt"] == ""
+    assert result["fallback"] is False
+    assert isinstance(result["guard"], dict)
+    assert result["guard"]["ok"] is True
     assert "답글" in cap.system and "skip" in cap.system
     assert "원글:\n털린 사람 얘기" in cap.user and "AI는 아직도 초기 시장" in cap.user
 

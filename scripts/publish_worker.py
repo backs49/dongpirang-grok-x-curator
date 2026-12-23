@@ -99,6 +99,16 @@ def run(
                 })
                 continue
 
+            if draft.get("media_paths"):
+                if live:
+                    draft.update(status="error", error_reason="media_manual")
+                log_event({
+                    "event": "media_manual_required",
+                    "draft_id": draft["id"],
+                    "slot": draft["slot"],
+                })
+                continue
+
             if not live:
                 log_event({
                     "event": "dry_run_would_post",
